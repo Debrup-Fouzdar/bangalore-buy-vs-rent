@@ -245,5 +245,39 @@ test('scenario switches control which exit taxes apply', async () => {
   assert.equal(sim(equity).investTaxPct, 0)
   assert.equal(sim({ ...equity, countExitTax: false }).investExitTaxPct, 0)
   assert.equal(sim({ ...equity, countExitTax: false }).homeExitTaxPct, 0)
-  assert.deepEqual(investOption('fd', d), { investReturnPct: 7, investTaxPct: d.marginalTaxPct, investExitTaxPct: 0 })
+  assert.deepEqual(investOption('fd', d), { investReturnPct: 7, investTaxPct: d.marginalTaxPct, investExitTaxPct: 0, investFraction: 100 })
+  // "not saved": the lump sum still sits in an FD, but the monthly saving is spent
+  assert.deepEqual(investOption('spend', d), { investReturnPct: 7, investTaxPct: d.marginalTaxPct, investExitTaxPct: 0, investFraction: 0 })
+  // switching back from "not saved" restores full saving; a partial setting is kept
+  assert.equal(investOption('equity', { ...d, investFraction: 0 }).investFraction, 100)
+  assert.equal(investOption('fd', { ...d, investFraction: 60 }).investFraction, 60)
+})
+
+test('break-even is reported only within 25 years', async () => {
+  const { BREAK_EVEN_LIMIT_YEARS } = await import('../src/lib/calc.js')
+  assert.equal(BREAK_EVEN_LIMIT_YEARS, 25)
+  const d = defaultsFor('Devanahalli')
+  const { investOption } = await import('../src/lib/scenario.js')
+  const equity = toSimInputs({ ...d, ...investOption('equity', d) })
+  assert.equal(findBreakEven(equity), null)
+  const be = findBreakEven(toSimInputs(d))
+  assert.ok(be === null || be <= 25)
+})
+
+test('equity threshold: buying pulls ahead below it and not above it', async () => {
+  const { equityThreshold, investOption } = await import('../src/lib/scenario.js')
+  const d = defaultsFor('Whitefield')
+  const limit = equityThreshold(d, findBreakEven)
+  assert.ok(limit > 5 && limit < 14, `threshold ${limit}`)
+  const at = (pct) => findBreakEven(toSimInputs({ ...d, ...investOption('equity', d), investReturnPct: pct }))
+  assert.notEqual(at(limit - 0.3), null)
+  assert.equal(at(limit + 0.3), null)
+})
+
+test('not saving helps the buyer: the EMI is forced saving', async () => {
+  const { investOption } = await import('../src/lib/scenario.js')
+  const d = defaultsFor('Whitefield')
+  const fd = findBreakEven(toSimInputs({ ...d, ...investOption('fd', d) }))
+  const spend = findBreakEven(toSimInputs({ ...d, ...investOption('spend', d) }))
+  assert.ok(spend < fd, `spend ${spend} vs fd ${fd}`)
 })

@@ -4,7 +4,7 @@ import {
   ResponsiveContainer, ReferenceLine,
 } from 'recharts'
 import {
-  simulate, appreciationTippingPoint, investReturnTippingPoint, findBreakEven,
+  simulate, appreciationTippingPoint, investReturnTippingPoint, findBreakEven, BREAK_EVEN_LIMIT_YEARS,
 } from './lib/calc'
 import { inr, inrFull, years } from './lib/format'
 import { AREAS, BHK_PRESETS, DEFAULTS, DATA_ASOF, CITY_APPRECIATION } from './data/areas'
@@ -12,7 +12,7 @@ import { HPI_SOURCE_URL, hpiStatus } from './data/hpi'
 import { MARKET } from './markets/india'
 import {
   defaultRent, defaultsFor, sizeCosts, defaultInteriors, encodeScenario, decodeScenario, toSimInputs, dealPrice,
-  investOption, compareAreas, FD_RETURN, EQUITY_RETURN,
+  investOption, compareAreas, equityThreshold, INVEST_KINDS, FD_RETURN, EQUITY_RETURN,
 } from './lib/scenario'
 import Compare from './Compare'
 import ShareQuote from './ShareQuote'
@@ -205,22 +205,17 @@ export default function App() {
     setPrevInvestFraction(DEFAULTS.investFraction)
   }
 
-  function pickReturn(val) {
-    if (val === 0) {
-      // "it gets spent" — stash the current slider position, then zero it
+  // pick where the spare money goes: 'fd', 'equity' or 'spend' (not saved)
+  function pickInvest(kind) {
+    if (kind === 'spend') {
+      // remember the slider position so switching back restores it
       if (adv.investFraction > 0) setPrevInvestFraction(adv.investFraction)
-      setAdv({ ...adv, investReturnPct: 0, investTaxPct: 0, investExitTaxPct: 0, investFraction: 0 })
+      setAdv({ ...adv, ...investOption('spend', adv) })
     } else {
-      // FD / mutual funds — if the slider was zeroed by "spent", restore it;
-      // otherwise leave whatever the user has dialed in. FD interest is taxed
-      // at slab every year; equity gains are taxed once, at sale.
-      setAdv({
-        ...adv,
-        ...investOption(val === EQUITY_RETURN ? 'equity' : 'fd', adv),
-        investFraction: adv.investFraction === 0 ? prevInvestFraction : adv.investFraction,
-      })
+      setAdv({ ...adv, ...investOption(kind, { ...adv, investFraction: adv.investFraction || prevInvestFraction }) })
     }
   }
+
 
   function pickBhk(label) {
     const preset = BHK_PRESETS.find((b) => b.label === label)
@@ -284,7 +279,7 @@ export default function App() {
     const slug = areaName.toLowerCase().replace(/ /g, '-')
     const url = `${window.location.origin}/a/${slug}/${window.location.hash}`
     const text = breakEven === null
-      ? `In ${areaName}, renting a ${bhk} stays ahead of buying for 40+ years on my numbers. Check your own:`
+      ? `In ${areaName}, renting a ${bhk} stays ahead of buying for ${BREAK_EVEN_LIMIT_YEARS}+ years on my numbers. Check your own:`
       : `In ${areaName}, buying a ${bhk} pulls ahead of renting after ${years(breakEven)} on my numbers. Check your own:`
     count('share')
     try {
@@ -301,26 +296,36 @@ export default function App() {
 
   // the same scenario with the spare money in an FD, and in equity funds —
   // shown side by side because this choice often decides the answer
-  const byInvestment = ['fd', 'equity'].map((kind) => {
+  const INVEST_LABELS = {
+    fd: `Fixed deposit (${FD_RETURN}%, taxed yearly)`,
+    equity: `Equity funds (${EQUITY_RETURN}%, taxed at sale)`,
+    spend: 'Not saved (monthly savings get spent)',
+  }
+  const byInvestment = INVEST_KINDS.map((kind) => {
     const option = investOption(kind, scenario)
     const r = simulate(toSimInputs({ ...scenario, ...option }))
     return {
       kind,
-      label: kind === 'fd' ? `Fixed deposit (${FD_RETURN}%, taxed yearly)` : `Equity funds (${EQUITY_RETURN}%, taxed at sale)`,
+      label: INVEST_LABELS[kind],
       verdict: r.verdict,
       margin: r.margin,
       breakEven: findBreakEven(toSimInputs({ ...scenario, ...option })),
-      active: scenario.investReturnPct === option.investReturnPct
-        && scenario.investTaxPct === option.investTaxPct
-        && scenario.investExitTaxPct === option.investExitTaxPct,
+      active: kind === 'spend'
+        ? scenario.investFraction === 0
+        : scenario.investFraction > 0
+          && scenario.investReturnPct === option.investReturnPct
+          && scenario.investTaxPct === option.investTaxPct
+          && scenario.investExitTaxPct === option.investExitTaxPct,
     }
   })
-  // the two differ meaningfully if one never breaks even, or they are 3+ years apart
-  const [beFd, beEquity] = byInvestment.map((o) => o.breakEven)
-  const investmentDecides = (beFd === null) !== (beEquity === null)
-    || (beFd !== null && beEquity !== null && Math.abs(beFd - beEquity) >= 3)
+  // the answers differ meaningfully if one never breaks even, or they are 3+ years apart
+  const reached = byInvestment.map((o) => o.breakEven)
+  const investmentDecides = reached.some((b) => b === null) !== reached.every((b) => b === null)
+    || Math.max(...reached.filter((b) => b !== null), 0) - Math.min(...reached.filter((b) => b !== null), 0) >= 3
+  // how good equity returns must be before renting-and-investing stays ahead
+  const equityLimit = equityThreshold(scenario, findBreakEven)
 
-  // every area on the user's own settings, for the compare table
+  // every area on the user's own settings, for the map and list
   const compareRows = useMemo(() => compareAreas(scenario, simulate, findBreakEven), [scenario])
 
   function pickFromCompare(name) {
@@ -669,13 +674,13 @@ export default function App() {
                   {[
                     ['FD', FD_RETURN],
                     ['Mutual funds', EQUITY_RETURN],
-                    ['It gets spent', 0],
+["It isn't saved", 0],
                   ].map(([label, val]) => (
                     <button
                       key={label}
-                      onClick={() => pickReturn(val)}
+                      onClick={() => pickInvest(val === EQUITY_RETURN ? 'equity' : val === 0 ? 'spend' : 'fd')}
                       className={`rounded-full px-3 py-1 text-xs transition ${
-                        adv.investReturnPct === val
+                        (val === 0 ? adv.investFraction === 0 : adv.investFraction > 0 && adv.investReturnPct === val)
                           ? 'bg-indigo-600 text-white'
                           : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
                       }`}
@@ -988,14 +993,14 @@ export default function App() {
             <div className="text-sm uppercase tracking-wide opacity-80">On your assumptions</div>
             <div className="mt-1 text-3xl font-bold leading-tight sm:text-4xl">
               {breakEven === null
-                ? "Buying doesn't catch up"
+                ? `Buying doesn't pull ahead within ${BREAK_EVEN_LIMIT_YEARS} years`
                 : breakEven < 0.5
                 ? 'Buying is ahead almost at once'
                 : `Buying pulls ahead after ${years(breakEven)}`}
             </div>
             <div className="mt-2 opacity-90">
               {breakEven === null
-                ? 'Renting leaves you richer for at least 40 years.'
+                ? `Renting leaves you richer for at least ${BREAK_EVEN_LIMIT_YEARS} years. We don't project further than that.`
                 : `That is around ${breakEvenYear}. Leave before then and renting would have left you richer.`}
             </div>
             <div className="mt-1 text-sm opacity-90">
@@ -1009,7 +1014,7 @@ export default function App() {
             >
               {shared ? '✓ Copied — paste it anywhere' : 'Share this result'}
             </button>
-            {adv.investFraction > 0 && (
+            {(
               <div className="mt-4 rounded-xl bg-white/10 p-3 text-sm">
                 <div className="mb-2 text-xs uppercase tracking-wide opacity-80">
                   {investmentDecides
@@ -1021,7 +1026,7 @@ export default function App() {
                     <button
                       key={o.kind}
                       type="button"
-                      onClick={() => pickReturn(o.kind === 'fd' ? FD_RETURN : EQUITY_RETURN)}
+                      onClick={() => pickInvest(o.kind)}
                       className={`flex w-full flex-wrap items-baseline justify-between gap-x-3 rounded-lg px-2.5 py-1.5 text-left transition ${
                         o.active ? 'bg-white/20' : 'hover:bg-white/10'
                       }`}
@@ -1029,12 +1034,23 @@ export default function App() {
                       <span>{o.label}</span>
                       <span>
                         {o.breakEven === null
-                          ? <>buying <strong>never catches up</strong></>
+                          ? <>buying <strong>not ahead within {BREAK_EVEN_LIMIT_YEARS} yrs</strong></>
                           : <>buying ahead after <strong>{years(o.breakEven)}</strong></>}
                       </span>
                     </button>
                   ))}
                 </div>
+                <p className="mt-2 text-xs leading-relaxed opacity-85">
+                  {equityLimit !== null && (
+                    <>
+                      With equity funds, buying pulls ahead only if they earn less than{' '}
+                      <strong>{equityLimit}% a year</strong>; above that, renting and investing
+                      stays ahead.{' '}
+                    </>
+                  )}
+                  The first two rows assume you invest every rupee of the monthly saving, every
+                  month, for years. Most people don't — the third row is what happens then.
+                </p>
               </div>
             )}
             <div className="mt-3 space-y-2 border-t border-white/20 pt-3 text-sm opacity-90">

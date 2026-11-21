@@ -206,11 +206,15 @@ export function simulate(inputs) {
 }
 
 // The true break-even — the year buying overtakes renting, found over a long
-// window (default 40yr) so it doesn't depend on the graph's display horizon.
+// window (default 25yr) so it doesn't depend on the graph's display horizon.
+// Beyond that window we report "not within 25 years" rather than a number: a
+// projection that far out rests on assumptions nobody can stand behind.
 // Rent keeps inflating and the loan finishes at its tenure inside this window,
 // both of which can push the crossover well past a short comparison period.
 // Returns fractional years, or null if buying never catches up within maxYears.
-export function findBreakEven(inputs, maxYears = 40) {
+export const BREAK_EVEN_LIMIT_YEARS = 25
+
+export function findBreakEven(inputs, maxYears = BREAK_EVEN_LIMIT_YEARS) {
   return simulate({ ...inputs, horizonYears: maxYears }).breakEvenYears
 }
 

@@ -1,6 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { inrFull, years } from './lib/format'
 import { FD_RETURN, EQUITY_RETURN } from './lib/scenario'
+import { BREAK_EVEN_LIMIT_YEARS as LIMIT } from './lib/calc'
+
+// where the spare money goes: [key, button label, name in a sentence]
+const KINDS = [
+  ['fd', `Fixed deposit ${FD_RETURN}%`, 'Fixed deposit'],
+  ['equity', `Equity funds ${EQUITY_RETURN}%`, 'Equity funds'],
+  ['spend', 'Not saved', 'Not saved'],
+]
 
 // the map and its library load only when this section is shown
 const AreaMap = lazy(() => import('./AreaMap'))
@@ -14,18 +22,31 @@ const STEPS = [
   { upTo: 15, label: '10–15', hex: '#99f6e4', tile: 'bg-teal-200' },
   { upTo: Infinity, label: '15+', hex: '#f0fdfa', tile: 'bg-teal-50 ring-1 ring-inset ring-teal-300' },
 ]
-const NEVER = { label: 'never (40+)', hex: '#a8a29e', tile: 'bg-stone-400' }
+const NEVER = { label: `not within ${LIMIT}`, hex: '#a8a29e', tile: 'bg-stone-400' }
 const stepFor = (be) => (be === null ? NEVER : STEPS.find((s) => be < s.upTo))
-const short = (be) => (be === null ? 'never' : be < 10 ? be.toFixed(1) : String(Math.round(be)))
+const short = (be) => (be === null ? `${LIMIT}+` : be < 10 ? be.toFixed(1) : String(Math.round(be)))
 
+const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]
+
+// One sentence on what the map shows for the chosen option.
 function summary(rows, kind) {
   const reached = rows.filter((r) => r[kind].breakEven !== null).sort((a, b) => a[kind].breakEven - b[kind].breakEven)
-  if (!reached.length) return 'buying does not catch up in any area within 40 years'
-  const mid = reached[Math.floor(reached.length / 2)][kind].breakEven
+  const missing = rows.length - reached.length
+  if (!reached.length) {
+    const limits = rows.map((r) => r.equityThreshold).filter((t) => t !== null)
+    return kind === 'equity' && limits.length
+      ? `buying does not pull ahead within ${LIMIT} years in any area. In a typical area it would, if those funds earned less than ${median(limits)}% a year`
+      : `buying does not pull ahead within ${LIMIT} years in any area`
+  }
   const first = reached[0]
   const last = reached[reached.length - 1]
-  const missing = rows.length - reached.length
-  return `buying pulls ahead after about ${Math.round(mid)} years in a typical area — from ${years(first[kind].breakEven)} in ${first.name} to ${years(last[kind].breakEven)} in ${last.name}${missing ? `, and never in ${missing}` : ''}`
+  return `buying pulls ahead after about ${Math.round(median(reached.map((r) => r[kind].breakEven)))} years in a typical area — from ${years(first[kind].breakEven)} in ${first.name} to ${years(last[kind].breakEven)} in ${last.name}${missing ? `, and not within ${LIMIT} years in ${missing}` : ''}`
+}
+
+const LEAD = {
+  fd: 'With your spare money in a fixed deposit',
+  equity: 'With your spare money in equity funds',
+  spend: 'If the monthly savings get spent instead of invested',
 }
 
 // All areas at a glance: how long buying takes to pull ahead of renting.
@@ -62,10 +83,7 @@ export default function Compare({ rows, bhk, selected, onPick }) {
 
           <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
             <span className="text-stone-500">If your spare money goes into</span>
-            {[
-              ['fd', `Fixed deposit ${FD_RETURN}%`],
-              ['equity', `Equity funds ${EQUITY_RETURN}%`],
-            ].map(([value, label]) => (
+            {KINDS.map(([value, label]) => (
               <button
                 key={value}
                 type="button"
@@ -79,8 +97,12 @@ export default function Compare({ rows, bhk, selected, onPick }) {
             ))}
           </div>
           <p className="mt-2 text-sm text-stone-600">
-            For a {bhk}: with a fixed deposit, {summary(rows, 'fd')}. With equity funds,{' '}
-            {summary(rows, 'equity')}.
+            For a {bhk}: {LEAD[kind].toLowerCase()}, {summary(rows, kind)}.
+          </p>
+          <p className="mt-2 text-xs text-stone-500">
+            The first two options assume you invest every rupee of the monthly saving, every
+            month, for years. Most people don't, which is why "Not saved" is here: an EMI forces
+            the saving; renting leaves it up to you.
           </p>
         </div>
 
@@ -98,7 +120,7 @@ export default function Compare({ rows, bhk, selected, onPick }) {
                 labelFor={(name) => short(byName[name][kind].breakEven)}
                 tipFor={(name) => {
                   const be = byName[name][kind].breakEven
-                  return `${name}: ${be === null ? 'buying never catches up' : `buying pulls ahead after ${years(be)}`}`
+                  return `${name}: ${be === null ? `buying does not pull ahead within ${LIMIT} years` : `buying pulls ahead after ${years(be)}`}`
                 }}
                 onHover={setHover}
                 onPick={onPick}
@@ -116,18 +138,21 @@ export default function Compare({ rows, bhk, selected, onPick }) {
                 appreciation {focus.appreciationPct}–{focus.appreciationListingPct}%
               </div>
               <dl className="mt-3 space-y-1.5">
-                {[
-                  ['fd', 'Fixed deposit'],
-                  ['equity', 'Equity funds'],
-                ].map(([k, label]) => (
+                {KINDS.map(([k, , label]) => (
                   <div key={k} className="flex items-baseline justify-between gap-3">
                     <dt className="whitespace-nowrap text-stone-500">{label}</dt>
                     <dd className="text-right font-medium text-stone-800">
-                      {focus[k].breakEven === null ? 'buying never catches up' : `buying ahead after ${years(focus[k].breakEven)}`}
+                      {focus[k].breakEven === null ? `not ahead within ${LIMIT} yrs` : `buying ahead after ${years(focus[k].breakEven)}`}
                     </dd>
                   </div>
                 ))}
               </dl>
+              {focus.equityThreshold !== null && (
+                <p className="mt-2 text-xs text-stone-500">
+                  With equity funds, buying wins here only if they earn less than{' '}
+                  {focus.equityThreshold}% a year.
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => onPick(focus.name)}
@@ -144,7 +169,7 @@ export default function Compare({ rows, bhk, selected, onPick }) {
             estimate yet. Circles mark areas outside the city boundary.
             {mapData && rows.filter((r) => mapData.areas[r.name]?.centre[0] > 13.16).map((r) => (
               <span key={r.name}>
-                {' '}{r.name} is north of this view ({r[kind].breakEven === null ? 'never' : years(r[kind].breakEven)}) — drag the map down to see it.
+                {' '}{r.name} is north of this view ({r[kind].breakEven === null ? `${LIMIT}+ yr` : years(r[kind].breakEven)}) — drag the map down to see it.
               </span>
             ))}
           </p>
@@ -165,7 +190,8 @@ export default function Compare({ rows, bhk, selected, onPick }) {
               <tr className="border-b border-stone-200 text-xs uppercase tracking-wide text-stone-400">
                 <th className="py-2 pr-3 font-medium">Area</th>
                 <th className="py-2 pr-3 font-medium">Fixed deposit</th>
-                <th className="py-2 font-medium">Equity funds</th>
+                <th className="py-2 pr-3 font-medium">Equity funds</th>
+                <th className="py-2 font-medium">Not saved</th>
               </tr>
             </thead>
             <tbody>
@@ -183,9 +209,9 @@ export default function Compare({ rows, bhk, selected, onPick }) {
                       {inrFull(r.pricePerSqft)}/sqft · rent {inrFull(r.rentMonthly)}
                     </div>
                   </td>
-                  {['fd', 'equity'].map((k) => (
+                  {KINDS.map(([k]) => (
                     <td key={k} className="whitespace-nowrap py-2 pr-3 text-stone-700">
-                      {r[k].breakEven === null ? 'never (40+ yr)' : years(r[k].breakEven)}
+                      {r[k].breakEven === null ? `${LIMIT}+ yr` : years(r[k].breakEven)}
                     </td>
                   ))}
                 </tr>

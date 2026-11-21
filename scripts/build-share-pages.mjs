@@ -8,7 +8,7 @@
 // area's typical estimate, not the sharer's own numbers. The page says so.
 
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { simulate, findBreakEven } from '../src/lib/calc.js'
+import { simulate, findBreakEven, BREAK_EVEN_LIMIT_YEARS as LIMIT } from '../src/lib/calc.js'
 import { compareAreas, defaultsFor } from '../src/lib/scenario.js'
 import { years } from '../src/lib/format.js'
 
@@ -18,8 +18,10 @@ const esc = (t) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g
 const rows = compareAreas(defaultsFor(), simulate, findBreakEven)
 for (const r of rows) {
   const slug = r.name.toLowerCase().replace(/ /g, '-')
-  const fd = r.fd.breakEven === null ? 'buying never catches up with renting' : `buying pulls ahead of renting after about ${years(Math.round(r.fd.breakEven * 2) / 2)}`
-  const equity = r.equity.breakEven === null ? 'never' : `after about ${years(Math.round(r.equity.breakEven * 2) / 2)}`
+  const fd = r.fd.breakEven === null ? `buying does not pull ahead of renting within ${LIMIT} years` : `buying pulls ahead of renting after about ${years(Math.round(r.fd.breakEven * 2) / 2)}`
+  const equity = r.equity.breakEven === null
+    ? `not within ${LIMIT} years${r.equityThreshold !== null ? `, unless they earn under ${r.equityThreshold}% a year` : ''}`
+    : `after about ${years(Math.round(r.equity.breakEven * 2) / 2)}`
   const title = `${r.name}: ${fd}`
   const description = `Typical 2 BHK in ${r.name}, with savings in a fixed deposit. With equity funds: ${equity}. Put in your own price and rent to see your answer.`
   const html = `<!doctype html>

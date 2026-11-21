@@ -193,10 +193,37 @@ export function toSimInputs(s) {
 // sold.
 export const FD_RETURN = 7
 export const EQUITY_RETURN = 11
+// A third case sits beside them: the money isn't saved at all. The lump sum
+// (down payment and the like) still sits in a fixed deposit, but the monthly
+// difference between owning and renting gets spent instead of invested. For the
+// buyer that changes little — the EMI is forced saving — which is the point.
+export const INVEST_KINDS = ['fd', 'equity', 'spend']
 export function investOption(kind, s) {
-  return kind === 'equity'
-    ? { investReturnPct: EQUITY_RETURN, investTaxPct: 0, investExitTaxPct: MARKET.tax.equityGainsTaxPct }
-    : { investReturnPct: FD_RETURN, investTaxPct: s.marginalTaxPct, investExitTaxPct: 0 }
+  const saving = s.investFraction > 0 ? s.investFraction : 100
+  if (kind === 'equity') {
+    return { investReturnPct: EQUITY_RETURN, investTaxPct: 0, investExitTaxPct: MARKET.tax.equityGainsTaxPct, investFraction: saving }
+  }
+  return {
+    investReturnPct: FD_RETURN, investTaxPct: s.marginalTaxPct, investExitTaxPct: 0,
+    investFraction: kind === 'spend' ? 0 : saving,
+  }
+}
+
+// The yearly return on equity funds above which buying no longer pulls ahead
+// within the break-even window. Below it, buying wins eventually; above it,
+// renting and investing stays ahead. Returns a % or null if buying pulls
+// ahead even at a 20% return (or never, even at 2%).
+export function equityThreshold(scenario, findBreakEven) {
+  const reaches = (pct) => findBreakEven(toSimInputs({ ...scenario, ...investOption('equity', scenario), investReturnPct: pct })) !== null
+  let lo = 2
+  let hi = 20
+  if (!reaches(lo) || reaches(hi)) return null
+  for (let i = 0; i < 12; i++) {
+    const mid = (lo + hi) / 2
+    if (reaches(mid)) lo = mid
+    else hi = mid
+  }
+  return Math.round(lo * 10) / 10
 }
 
 // Every area side by side, for the compare table. Each row uses that area's
@@ -221,6 +248,8 @@ export function compareAreas(scenario, simulate, findBreakEven) {
       appreciationListingPct: area.appreciationListingPct,
       fd: run('fd'),
       equity: run('equity'),
+      spend: run('spend'),
+      equityThreshold: equityThreshold(base, findBreakEven),
     }
   }).sort((a, b) => (a.fd.breakEven ?? Infinity) - (b.fd.breakEven ?? Infinity))
 }
