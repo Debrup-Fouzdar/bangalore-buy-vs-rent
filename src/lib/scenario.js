@@ -128,6 +128,10 @@ export function decodeScenario(fragment) {
     return params.get(code) !== '' && Number.isFinite(n) && n >= 0 && n <= MAX ? n : undefined
   }
   const sqft = num('s')
+  // old links could carry a horizon beyond what we now project
+  // (an unreadable or absurd value is left alone, and falls back to the default below)
+  const h = Number(params.get('h'))
+  if (params.get('h') && Number.isFinite(h) && h > 25 && h <= MAX) params.set('h', '25')
   const scenario = defaultsFor(areaName, bhk, sqft && sqft > 0 ? sqft : undefined)
 
   for (const [code, [key, type, map]] of Object.entries(FIELDS)) {

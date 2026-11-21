@@ -4,7 +4,7 @@ import {
   ResponsiveContainer, ReferenceLine,
 } from 'recharts'
 import {
-  simulate, appreciationTippingPoint, investReturnTippingPoint, findBreakEven, BREAK_EVEN_LIMIT_YEARS,
+  simulate, appreciationTippingPoint, findBreakEven, BREAK_EVEN_LIMIT_YEARS,
 } from './lib/calc'
 import { inr, inrFull, years } from './lib/format'
 import { AREAS, BHK_PRESETS, DEFAULTS, DATA_ASOF, CITY_APPRECIATION } from './data/areas'
@@ -311,7 +311,8 @@ export default function App() {
       margin: r.margin,
       breakEven: findBreakEven(toSimInputs({ ...scenario, ...option })),
       active: kind === 'spend'
-        ? scenario.investFraction === 0
+        ? scenario.investFraction === 0 && scenario.investReturnPct === option.investReturnPct
+          && scenario.investTaxPct === option.investTaxPct && scenario.investExitTaxPct === option.investExitTaxPct
         : scenario.investFraction > 0
           && scenario.investReturnPct === option.investReturnPct
           && scenario.investTaxPct === option.investTaxPct
@@ -353,7 +354,6 @@ export default function App() {
 
   // the two levers that flip the verdict, everything else held
   const tippingAppreciation = useMemo(() => appreciationTippingPoint(simInputs), [simInputs])
-  const tippingInvestReturn = useMemo(() => investReturnTippingPoint(simInputs), [simInputs])
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
@@ -680,7 +680,9 @@ export default function App() {
                       key={label}
                       onClick={() => pickInvest(val === EQUITY_RETURN ? 'equity' : val === 0 ? 'spend' : 'fd')}
                       className={`rounded-full px-3 py-1 text-xs transition ${
-                        (val === 0 ? adv.investFraction === 0 : adv.investFraction > 0 && adv.investReturnPct === val)
+                        (val === 0
+                          ? adv.investFraction === 0 && adv.investReturnPct === FD_RETURN
+                          : adv.investFraction > 0 && adv.investReturnPct === val)
                           ? 'bg-indigo-600 text-white'
                           : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
                       }`}
@@ -1049,7 +1051,8 @@ export default function App() {
                     </>
                   )}
                   The first two rows assume you invest every rupee of the monthly saving, every
-                  month, for years. Most people don't — the third row is what happens then.
+                  month, for years. Most people don't. The third row is what happens then: the
+                  upfront money still sits in a fixed deposit, but the monthly difference gets spent.
                 </p>
               </div>
             )}
@@ -1079,19 +1082,6 @@ export default function App() {
                     Over {adv.horizonYears} years, buying wins if appreciation beats{' '}
                     <strong>{tippingAppreciation.toFixed(1)}%/yr</strong>
                     {' '}— you've assumed {adv.appreciationPct}%.
-                  </>
-                )}
-              </div>
-              <div>
-                {tippingInvestReturn === null ? (
-                  <>Even earning 30%/yr on your savings, renting can't catch up — that's the leverage talking.</>
-                ) : tippingInvestReturn <= 0 ? (
-                  <>Renting wins at any realistic investment return.</>
-                ) : (
-                  <>
-                    Flip it: over {adv.horizonYears} years renting wins if your savings earn more than{' '}
-                    <strong>{tippingInvestReturn.toFixed(1)}%/yr</strong>
-                    {' '}— you've assumed {adv.investReturnPct}%.
                   </>
                 )}
               </div>
@@ -1136,7 +1126,7 @@ export default function App() {
                 <input
                   type="range"
                   min={3}
-                  max={40}
+                  max={BREAK_EVEN_LIMIT_YEARS}
                   step={1}
                   value={adv.horizonYears}
                   onChange={(e) => setAdv({ ...adv, horizonYears: Number(e.target.value) })}
@@ -1257,6 +1247,11 @@ export default function App() {
                   <strong className="text-stone-700">Cess, surcharge and tax harvesting.</strong>{' '}
                   Tax rates are the headline ones. The 4% cess and any surcharge are left out,
                   and so is selling a little equity each year to use the tax-free allowance.
+                </li>
+                <li>
+                  <strong className="text-stone-700">Anything beyond 25 years.</strong> We stop
+                  there: a projection further out rests on assumptions nobody can stand behind, such
+                  as rent and prices drifting apart forever.
                 </li>
                 <li>
                   <strong className="text-stone-700">Your salary never moves.</strong> The HRA

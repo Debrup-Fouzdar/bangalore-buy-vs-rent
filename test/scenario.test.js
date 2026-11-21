@@ -95,3 +95,8 @@ test('interiors default scales with the price of the flat, within a band', async
   assert.ok(defaultsFor('Horamavu').interiorsBudget < defaultsFor('Indiranagar').interiorsBudget)
   assert.equal(encodeScenario(defaultsFor('Horamavu', '3 BHK')), 'a=Horamavu&b=3')
 })
+
+test('a shared link cannot set a horizon beyond 25 years', () => {
+  assert.equal(decodeScenario('#h=40').horizonYears, 25)
+  assert.equal(decodeScenario('#h=15').horizonYears, 15)
+})
