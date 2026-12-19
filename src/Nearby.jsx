@@ -28,7 +28,7 @@ export default function Nearby({ rows, areaName, kind, sqft, onPick }) {
     .sort((a, b) => (a[kind].breakEven ?? Infinity) - (b[kind].breakEven ?? Infinity))
 
   return (
-    <section aria-labelledby="nearby-title" className="mt-10">
+    <section aria-labelledby="nearby-title" className="pt-4">
       <h2 id="nearby-title" className="text-lg font-semibold text-stone-900">Decided to buy? See how nearby areas compare.</h2>
       <p className="mt-1 text-sm text-stone-700">Years until buying breaks even for a typical flat, {KIND_WORDS[kind].if}.</p>
       <ul className="mt-3 divide-y divide-stone-200 border-y border-stone-200">

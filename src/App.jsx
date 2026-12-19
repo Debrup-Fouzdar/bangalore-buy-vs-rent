@@ -608,6 +608,7 @@ export default function App() {
                 </Disclosure>
                 <div className="border-t border-stone-200" />
               </div>
+              <Nearby rows={compareRows} areaName={areaName} kind={kind} sqft={sqft} onPick={(name) => openArea(name)} />
             </div>
 
             <div className="min-w-0 space-y-4">
@@ -638,7 +639,6 @@ export default function App() {
               </div>
             </div>
           </div>
-          <Nearby rows={compareRows} areaName={areaName} kind={kind} sqft={sqft} onPick={(name) => openArea(name)} />
         </section>
       )}
 
