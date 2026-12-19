@@ -420,7 +420,7 @@ export default function App() {
                 ))}
               </dl>
 
-              <div className="rounded-2xl bg-white px-5 shadow-sm">
+              <div className="rounded-2xl bg-white px-5 shadow-sm [&>div:first-child]:border-t-0">
                 <Disclosure
                   title="Edit numbers"
                   summary="Size, price, rent and down payment, or a real quote"
@@ -606,7 +606,6 @@ export default function App() {
                     </p>
                   </div>
                 </Disclosure>
-                <div className="border-t border-stone-200" />
               </div>
               <Nearby rows={compareRows} areaName={areaName} kind={kind} sqft={sqft} onPick={(name) => openArea(name)} />
             </div>
@@ -614,7 +613,7 @@ export default function App() {
             <div className="min-w-0 space-y-4">
               <NetWorth result={result} breakEven={breakEven} horizonYears={adv.horizonYears} onHorizon={(v) => setAdv({ ...adv, horizonYears: v })} />
 
-              <div>
+              <div className="rounded-2xl bg-white px-5 shadow-sm [&>div:first-child]:border-t-0">
                 <Disclosure title="Costs, deposit and taxes" summary="Discount, deposit, GST, interiors, exit tax, tax regime" open={panel === 'costs'} onToggle={() => setPanel(panel === 'costs' ? null : 'costs')}>
                   <CostsFields adv={adv} setAdv={setAdv} price={price} sqft={sqft} rentMonthly={rentMonthly} securityDeposit={securityDeposit} setSecurityDeposit={setSecurityDeposit} setSlab={setSlab} />
                 </Disclosure>

@@ -16,6 +16,7 @@ export default function Explore({ rows, kind, onPick, open, setOpen }) {
     <section aria-labelledby="explore-title" className="mt-12">
       <h2 id="explore-title" className="mb-2 text-lg font-semibold text-stone-900">All the details</h2>
 
+      <div className="rounded-2xl bg-white px-5 shadow-sm [&>div:first-child]:border-t-0">
       <Disclosure id="all-areas" title="All areas as a table" summary="Every area, with each money choice side by side" open={open === 'table'} onToggle={() => toggle('table')}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[32rem] text-left text-sm">
@@ -98,7 +99,7 @@ export default function Explore({ rows, kind, onPick, open, setOpen }) {
           <p><strong className="text-stone-900">Don't make a purchase decision on this tool alone.</strong> Get real numbers for your own flat, area and loan first.</p>
         </div>
       </Disclosure>
-      <div className="border-t border-stone-200" />
+      </div>
     </section>
   )
 }

@@ -28,8 +28,8 @@ export default function Nearby({ rows, areaName, kind, sqft, onPick }) {
     .sort((a, b) => (a[kind].breakEven ?? Infinity) - (b[kind].breakEven ?? Infinity))
 
   return (
-    <section aria-labelledby="nearby-title" className="pt-4">
-      <h2 id="nearby-title" className="text-lg font-semibold text-stone-900">Decided to buy? See how nearby areas compare.</h2>
+    <section aria-labelledby="nearby-title" className="rounded-2xl bg-white px-5 pb-4 pt-5 shadow-sm">
+      <h2 id="nearby-title" className="text-base font-semibold text-stone-900">Decided to buy? See how nearby areas compare.</h2>
       <p className="mt-1 text-sm text-stone-700">Years until buying breaks even for a typical flat, {KIND_WORDS[kind].if}.</p>
       <ul className="mt-3 divide-y divide-stone-200 border-y border-stone-200">
         {list.map((r) => {
@@ -41,7 +41,7 @@ export default function Nearby({ rows, areaName, kind, sqft, onPick }) {
                 type="button"
                 onClick={() => !mine && onPick(r.name)}
                 aria-current={mine ? 'true' : undefined}
-                className={`grid min-h-14 w-full grid-cols-[1fr_auto_auto] items-center gap-x-4 py-2 text-left ${mine ? 'cursor-default' : 'hover:bg-white/60'}`}
+                className={`grid min-h-14 w-full grid-cols-[1fr_auto_auto] items-center gap-x-4 py-2 text-left ${mine ? 'cursor-default' : 'hover:bg-stone-50'}`}
               >
                 <span className="min-w-0">
                   <span className={`block truncate ${mine ? 'font-semibold text-stone-900' : 'text-stone-900'}`}>{r.name}</span>
