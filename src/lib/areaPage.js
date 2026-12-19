@@ -46,7 +46,7 @@ export function renderAreaPage({ area, row, others, limit, asOf, city }) {
   const gap = Math.round(row.gapMonthly / 1000) * 1000
   const saves = gap > 0 ? `renting saves you ${inrFull(gap)} a month at first` : null
   const title = `Buy vs rent in ${name}, Bangalore: ${a.headline} (${asOf})`
-  const description = `A typical 2 BHK in ${name}${saves ? `: ${saves}` : ''}. Buying breaks even in ${a.fd}, ${a.spend}, and ${a.equity}. Put in your own price and rent to see your answer.`
+  const description = `Deciding whether to buy in ${name}? ${saves ? `For a typical 2 BHK, ${saves}. ` : ''}Buying breaks even in ${a.fd}, ${a.spend}, and ${a.equity}. Check your own numbers.`
   const threshold = row.equityThreshold === null ? '' : ` With mutual funds, buying breaks even within ${limit} years only if they return less than ${row.equityThreshold}% a year.`
   const links = others
     .filter((n) => n !== name)
