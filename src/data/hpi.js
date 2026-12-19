@@ -9,14 +9,14 @@
 // cities) ends at Q4 2024-25; the new one (2022-23 = 100, eighteen cities)
 // starts at Q1 2022-23. They overlap for three years, which is what lets us
 // join them. Quarters are Indian financial-year quarters (Q1 = Apr-Jun).
-// The latest quarter is provisional when published (Q1.2026-27)).
+// The latest quarter is provisional when published (Q2.2026-27)).
 //
 // To refresh: download the spreadsheet from the path above and append the new
 // rows to HPI_NEW. Everything derived from it recalculates.
 
 // Links to RBI's press release for the latest quarter, which opens without a
 // login and points on to the full city series. Update with each refresh.
-export const HPI_SOURCE_URL = 'https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=63436'
+export const HPI_SOURCE_URL = 'https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64079'
 
 // base 2010-11 = 100
 export const HPI_OLD = [
@@ -43,7 +43,7 @@ export const HPI_NEW = [
   ['Q1.2023-24', 102.24], ['Q2.2023-24', 101.91], ['Q3.2023-24', 113.39], ['Q4.2023-24', 112.73],
   ['Q1.2024-25', 114.63], ['Q2.2024-25', 113.16], ['Q3.2024-25', 114.76], ['Q4.2024-25', 120.63],
   ['Q1.2025-26', 119.96], ['Q2.2025-26', 118.96], ['Q3.2025-26', 121.2], ['Q4.2025-26', 123.1],
-  ['Q1.2026-27', 127.08],
+  ['Q1.2026-27', 134.24], ['Q2.2026-27', 133.59],
 ]
 
 const average = (values) => values.reduce((sum, v) => sum + v, 0) / values.length
