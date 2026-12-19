@@ -260,7 +260,9 @@ export default function App() {
       : `In ${areaName}, buying a ${bhk} breaks even with renting in ${aboutYears(breakEven)} on my numbers. Check your own:`
     count('share')
     try {
-      if (navigator.share) await navigator.share({ title: 'Buy vs Rent Bangalore', text, url })
+      // One string, no separate url field: some share sheets' "Copy" pastes the
+      // url item and the text item both, which showed the link twice.
+      if (navigator.share) await navigator.share({ title: 'Buy vs Rent Bangalore', text: `${text} ${url}` })
       else {
         await navigator.clipboard.writeText(`${text} ${url}`)
         setShared(true)
