@@ -25,7 +25,7 @@ test('an area page can be indexed and points at itself', () => {
 test('an area page sends a shared link on with its scenario, and stays put without one', () => {
   const html = page('Whitefield')
   assert.match(html, /if \(location\.hash\.length > 1\) location\.replace\('\/' \+ location\.hash\)/)
-  assert.match(html, /href="\/?ref=area-page#a=Whitefield"/)
+  assert.match(html, /href="\/\?ref=area-page#a=Whitefield"/)
 })
 
 test('every area page gives all three answers and its confidence', () => {
