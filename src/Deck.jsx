@@ -3,7 +3,7 @@ import useEmblaCarousel from 'embla-carousel-react'
 import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures'
 import { halfYears, inr, inrFull } from './lib/format'
 import { BREAK_EVEN_LIMIT_YEARS as LIMIT } from './lib/calc'
-import { Arrow, Select } from './ui'
+import { Arrow } from './ui'
 import { KINDS, rowWords } from './lib/kinds'
 
 // does the answer survive slower price growth? One line per card.
@@ -196,12 +196,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto]">
-        <Select value="" onChange={(v) => v && onOpen(v)} label="Jump to an area">
-          <option value="">Jump to an area…</option>
-          {[...rows].sort((a, b) => a.name.localeCompare(b.name)).map((r) => (
-            <option key={r.name} value={r.name}>{r.name}</option>
-          ))}
-        </Select>
+        <AreaFinder names={rows.map((r) => r.name)} onOpen={onOpen} />
         <div className="grid grid-cols-2 gap-2 sm:contents">
           <button type="button" onClick={onMap} aria-expanded={mapOpen}
             className="min-h-11 rounded-full border border-stone-300 bg-white px-5 text-sm font-semibold text-stone-900 hover:bg-stone-50 lg:hidden">
@@ -214,5 +209,40 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
         </div>
       </div>
     </section>
+  )
+}
+
+// Find an area: a text box with the browser's own suggestion list (a
+// datalist), so it works as a dropdown and as type-to-search, with no extra
+// code to make accessible. Picking or typing an exact name opens it; Enter
+// opens the first area whose name contains what was typed.
+function AreaFinder({ names, onOpen }) {
+  const sorted = [...names].sort((a, b) => a.localeCompare(b))
+  const open = (el, name) => { onOpen(name); el.value = ''; el.blur() }
+  return (
+    <div className="relative">
+      <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="9" r="5.5" /><path d="m13.5 13.5 3 3" strokeLinecap="round" /></svg>
+      <input
+        type="search"
+        list="area-names"
+        aria-label="Find an area"
+        placeholder="Find an area…"
+        autoComplete="off"
+        className="min-h-11 w-full rounded-full border border-stone-300 bg-white pl-10 pr-4 text-base text-stone-900 placeholder:text-stone-500 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/30"
+        onChange={(e) => {
+          const hit = sorted.find((n) => n.toLowerCase() === e.target.value.trim().toLowerCase())
+          if (hit) open(e.target, hit)
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return
+          const q = e.currentTarget.value.trim().toLowerCase()
+          const hit = q && sorted.find((n) => n.toLowerCase().includes(q))
+          if (hit) { e.preventDefault(); open(e.currentTarget, hit) }
+        }}
+      />
+      <datalist id="area-names">
+        {sorted.map((n) => <option key={n} value={n} />)}
+      </datalist>
+    </div>
   )
 }

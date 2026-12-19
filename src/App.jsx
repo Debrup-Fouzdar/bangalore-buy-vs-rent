@@ -433,7 +433,7 @@ export default function App() {
                         <div className="min-w-[13rem] flex-1">
                           <Segmented label="Flat size" value={bhk} onChange={pickBhk} options={BHK_PRESETS.map((b) => ({ value: b.label, label: b.label }))} />
                         </div>
-                        <div className="w-32">
+                        <div className="w-36">
                           <Num label="Size in square feet" value={sqft} onChange={setSqft} step={50} min={200} max={10000} suffix="sqft" />
                         </div>
                       </div>
@@ -446,8 +446,11 @@ export default function App() {
                       onReset={() => pickTier('mid')}
                       note="Lower end is an older or resale flat; premium is a top-tier builder or a new launch. Rent moves with it. Have a quote? Type its price here."
                     >
-                      <Num inputRef={priceInput} value={pricePerSqft} onChange={setPricePerSqft} step={100} min={1000} max={100000} suffix="₹/sqft" />
-                      <div className="mt-2">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <div className="sm:w-40 sm:shrink-0">
+                          <Num inputRef={priceInput} value={pricePerSqft} onChange={setPricePerSqft} step={100} min={1000} max={100000} suffix="₹/sqft" />
+                        </div>
+                        <div className="min-w-0 flex-1">
                         <Segmented
                           size="sm"
                           label="Price tier"
@@ -455,6 +458,7 @@ export default function App() {
                           onChange={pickTier}
                           options={TIERS.map(([t, l]) => ({ value: t, label: <><span className="block">{l}</span><span className="block tabular-nums">{inr(area.pricePerSqft[t])}</span></> }))}
                         />
+                        </div>
                       </div>
                       <p className="mt-2 text-sm text-stone-800">Flat price: <strong className="tabular-nums">{inr(price)}</strong> <span className="text-stone-600">({inrFull(price)})</span></p>
                     </Field>
@@ -465,7 +469,9 @@ export default function App() {
                       dirty={rentMonthly !== defaultRent(area, bhk)}
                       onReset={() => setRentMonthly(defaultRent(area, bhk))}
                     >
-                      <Num value={rentMonthly} onChange={setRentMonthly} step={1000} min={1000} max={1000000} suffix="₹/mo" />
+                      <div className="sm:w-40">
+                        <Num value={rentMonthly} onChange={setRentMonthly} step={1000} min={1000} max={1000000} suffix="₹/mo" />
+                      </div>
                     </Field>
 
                     <Field label="Down payment" hint={inr(downPayment)}>

@@ -44,3 +44,9 @@ textarea {
 }
 /* fewer one-word last lines in body copy */
 p, li, dd { text-wrap: pretty; }
+
+/* No up/down steppers on number boxes: they overlapped the figures and nobody
+   nudges a price by ₹100. Typing and the arrow keys still work. */
+input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
