@@ -10,17 +10,17 @@ web
 Salaried Bangalore professionals, roughly late 20s to 40s, currently renting. They usually arrive on a phone, from a shared link or a LinkedIn post, half-seriously asking "should I stop renting and buy?" Most are curious rather than mid-purchase; a smaller group has a real quote in hand and will dig into every input. The page must answer the curious visitor fast and still give the serious one full depth.
 
 ## Product Purpose
-Show, per Bangalore area, whether buying a flat leaves you richer than renting, and after how many years buying pulls ahead (break-even, capped at 25 years). Three questions: should I buy at all; I'm buying, but where; I have a quote, what does it say. Success, in order: it genuinely helps someone decide; it earns credibility as a thoughtful, honest open-source tool; visitors contribute real quotes to the open dataset; visitors share their area's answer.
+Show, per Bangalore area, whether buying a flat leaves you richer than renting, and after how many years buying breaks even (capped at 25 years). Three questions: should I buy at all; I'm buying, but where; I have a quote, what does it say. Success, in order: it genuinely helps someone decide; it earns credibility as a thoughtful, honest open-source tool; visitors contribute real quotes to the open dataset; visitors share their area's answer.
 
 ## Positioning
 Most buy-vs-rent calculators hardcode one appreciation number and ignore tax, transaction costs and behaviour. This one models them, and is honest about the messy parts: it admits most people don't invest the difference, states the price-growth rate at which its answer flips, labels its confidence per area, anchors city growth on the RBI House Price Index, and lists what it still leaves out. No broker, no agenda.
 
 ## Operating Context
-Mostly phones, one-handed, often from a link preview. Shared links carry the full scenario in the URL fragment; 20 per-area pages (`/a/<area>/`) exist for link previews and must land on an answer. Data refreshes twice a year (area estimates) and quarterly (RBI index), with reminder issues.
+Mostly phones, one-handed, often from a link preview. Shared links carry the full scenario in the URL fragment; 20 per-area pages (`/a/<area>/`) serve link previews and search: opened from a shared link they forward to the calculator with the scenario intact; opened on their own they are indexable pages that land on that area's answer. Data refreshes twice a year (area estimates) and quarterly (RBI index), with reminder issues.
 
 ## Capabilities and Constraints
 - 20 areas with price, rent and growth estimates and confidence ratings; RBI-anchored growth range (official low end, asking-price high end).
-- Month-by-month net-worth simulation; break-even capped at 25 years; spare money can go to a fixed deposit, equity funds, or not be saved (default: not saved).
+- Month-by-month net-worth simulation; break-even capped at 25 years; the money renting saves can go into a fixed deposit (the default), be spent, or go into mutual funds, and every answer shows all three.
 - Exit taxes, stamp duty, registration, GST, interiors, rising maintenance; old vs new tax regime (Section 24b, HRA).
 - City map of wards shaded by break-even, plus a list view; shareable links; per-area share pages.
 - Shared quotes: Cloudflare Worker + D1, 5 per visitor per day, review queue, area median shown from 5 quotes, open CSV.
