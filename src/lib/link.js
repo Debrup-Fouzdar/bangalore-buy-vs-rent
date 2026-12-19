@@ -1,22 +1,20 @@
 // Which page state a link opens, on top of the scenario encoding in scenario.js.
 //
 // The page has two states: the city view (no area open) and one area open.
-// - An empty fragment is the city view, with the spare money not saved, which
-//   is the page's default.
+// - An empty fragment is the city view, with the spare money in a fixed
+//   deposit, which is the page's default.
 // - A fragment with a= opens that area. The money choice comes from the link;
-//   when the link doesn't mention it (if=), it means the old default, a fixed
-//   deposit with every rupee invested, so links shared before the default
-//   changed keep their meaning.
+//   when the link doesn't mention it (if=), it means the default, a fixed
+//   deposit with every rupee invested.
 // - A fragment with settings but no a= is an older link to Whitefield (the old
 //   encoder left the default area out), so it opens Whitefield.
 // The city view never writes a fragment, so every non-empty link names an area.
 
-import { defaultsFor, encodeScenario, decodeScenario, investOption, DEFAULT_AREA } from './scenario.js'
+import { defaultsFor, encodeScenario, decodeScenario, DEFAULT_AREA } from './scenario.js'
 
 // the scenario a first-time visitor sees
 export function coldScenario(areaName = DEFAULT_AREA, bhk) {
-  const d = defaultsFor(areaName, bhk)
-  return { ...d, ...investOption('spend', d) }
+  return defaultsFor(areaName, bhk)
 }
 
 // -> { scenario, open } — open is true when the link names an area to show

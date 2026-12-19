@@ -67,7 +67,7 @@ export default function Explore({ rows, kind, onPick, open, setOpen }) {
           <p><strong className="text-stone-900">The past is not a forecast.</strong> In the official series Bangalore grew faster before 2020 than after it. A 10-year average smooths that out; it doesn't predict the next ten.</p>
           <p><strong className="text-stone-900">Rents</strong> are for the same kind of flat the price describes, a recently built apartment in a gated complex, so both sides compare the same home.</p>
           <p><strong className="text-stone-900">Tax is applied to both sides.</strong> Under the old regime the buyer gets the home-loan interest deduction and the renter gets the HRA exemption; under the new regime neither does. FD interest is taxed at your slab every year. Net worth is compared after cashing out: the home-sale gain and equity-fund gains are each taxed at {MARKET.tax.propertyGainsTaxPct}%.</p>
-          <p><strong className="text-stone-900">Where the spare money goes.</strong> Most people don't invest the rent they save, so the page starts with it spent. The fixed-deposit and equity cases assume every rupee is invested, every month, for years.</p>
+          <p><strong className="text-stone-900">Where the spare money goes.</strong> The page starts with the saving in a fixed deposit: the same money on both sides, with the renter investing the difference. Equity funds earn more, and there renting stays ahead. “Spent” shows what happens if the renter spends the difference instead; buying then pulls ahead fast, but only because the renter's extra spending counts as worth nothing.</p>
         </div>
       </Disclosure>
 

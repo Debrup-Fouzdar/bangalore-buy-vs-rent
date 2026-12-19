@@ -5,14 +5,14 @@ import assert from 'node:assert/strict'
 import { readLink, writeLink, coldScenario, investKind } from '../src/lib/link.js'
 import { defaultsFor, investOption } from '../src/lib/scenario.js'
 
-test('an empty link is the city view, with the spare money not saved', () => {
+test('an empty link is the city view, with the spare money in an FD', () => {
   const { scenario, open } = readLink('')
   assert.equal(open, false)
-  assert.equal(investKind(scenario), 'spend')
+  assert.equal(investKind(scenario), 'fd')
   assert.equal(writeLink(scenario, false), '')
 })
 
-test('links shared before the default changed keep meaning a fixed deposit', () => {
+test('a link that does not mention the money choice means a fixed deposit', () => {
   const old = readLink('#a=HSR+Layout&r=52000')
   assert.equal(old.open, true)
   assert.equal(old.scenario.area, 'HSR Layout')

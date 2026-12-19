@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { halfYears, inr, inrFull } from './lib/format'
 import { BREAK_EVEN_LIMIT_YEARS as LIMIT } from './lib/calc'
 import { Arrow, Select } from './ui'
-import { KIND_WORDS, otherKind } from './lib/kinds'
+import { KIND_WORDS, otherKinds } from './lib/kinds'
 
 // the scroll position that shows card c: centred on a phone, left-aligned on
 // a wider screen (matching the snap points)
@@ -46,7 +46,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
   const moving = useRef(false) // true while we scroll the deck ourselves
   const placed = useRef(false) // the first placement (page load, shared link) jumps, never animates
   const [index, setIndex] = useState(() => Math.max(0, rows.findIndex((r) => r.name === current)))
-  const alt = otherKind(kind)
+  const others = otherKinds(kind)
 
   // keep the card under the user's thumb in step with what the page knows
   useEffect(() => {
@@ -139,7 +139,6 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
       >
         {rows.map((r, i) => {
           const be = r[kind].breakEven
-          const beAlt = r[alt].breakEven
           return (
             <article
               key={r.name}
@@ -163,17 +162,15 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
                 {KIND_WORDS[kind].if}.
               </p>
               <dl className="mt-4 divide-y divide-stone-100 border-y border-stone-100 text-sm">
+                {others.map((k) => (
+                  <div key={k} className="flex justify-between gap-3 py-2">
+                    <dt className="shrink-0 whitespace-nowrap text-stone-600">{KIND_WORDS[k].short}</dt>
+                    <dd className="text-right font-semibold tabular-nums">{r[k].breakEven === null ? 'renting stays ahead' : `${halfYears(r[k].breakEven)} years`}</dd>
+                  </div>
+                ))}
                 <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-stone-600">{KIND_WORDS[alt].short}</dt>
-                  <dd className="font-semibold tabular-nums">{beAlt === null ? `${LIMIT}+ years` : `${halfYears(beAlt)} years`}</dd>
-                </div>
-                <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-stone-600">Typical {bhk} price</dt>
-                  <dd className="font-semibold tabular-nums">{inr(r.pricePerSqft * sqft)}</dd>
-                </div>
-                <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-stone-600">EMI</dt>
-                  <dd className="font-semibold tabular-nums">{inrFull(r.emi)}/mo</dd>
+                  <dt className="text-stone-600">{bhk}, {inr(r.pricePerSqft * sqft)}</dt>
+                  <dd className="font-semibold tabular-nums">EMI {inrFull(r.emi)}/mo</dd>
                 </div>
               </dl>
               <p className="mt-3 text-sm text-stone-700">{flipLine(flipAt?.[r.name], r.appreciationPct, horizonYears)}</p>

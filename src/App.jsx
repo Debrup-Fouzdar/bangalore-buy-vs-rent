@@ -10,7 +10,7 @@ import {
 } from './lib/scenario'
 import { readLink, writeLink, investKind } from './lib/link'
 import Deck from './Deck'
-import { KIND_WORDS, otherKind } from './lib/kinds'
+import { KIND_WORDS, otherKinds } from './lib/kinds'
 import MapPanel from './MapPanel'
 import NetWorth from './NetWorth'
 import Explore from './Explore'
@@ -33,20 +33,26 @@ const byKind = (kind) => (a, b) => (a[kind].breakEven ?? 99) - (b[kind].breakEve
 
 // The city answer, worked out from every area so it follows each data refresh.
 function cityAnswer(rows, kind) {
-  const alt = otherKind(kind)
   const reached = rows.map((r) => r[kind].breakEven).filter((b) => b !== null)
-  const altReached = rows.map((r) => r[alt].breakEven).filter((b) => b !== null).sort((a, b) => a - b)
   const headline = reached.length
     ? <>Buying pulls ahead of renting in about <span className="text-teal-800">{aboutYears(median(reached))}</span> in a typical Bangalore area.</>
     : <>In no Bangalore area does buying pull ahead of renting within {LIMIT} years.</>
-  const altText = !altReached.length
-    ? `not within ${LIMIT} years anywhere`
-    : halfYears(altReached[0]) === halfYears(altReached[altReached.length - 1])
-    ? `about ${aboutYears(altReached[0])} in most areas`
-    : `${halfYears(altReached[0])} to ${aboutYears(altReached[altReached.length - 1])}, depending on the area`
-  const lead = kind === 'spend' ? "That's if the rent you save gets spent, as it does for most people." : `That's ${KIND_WORDS[kind].if}.`
-  const other = alt === 'fd' ? `Invest it in an FD instead and it takes ${altText}.` : `If it gets spent instead, it takes ${altText}.`
-  return { headline, sub: `${lead} ${other}` }
+  const spread = (k) => {
+    const got = rows.map((r) => r[k].breakEven).filter((b) => b !== null).sort((a, b) => a - b)
+    if (!got.length) return null
+    const lo = halfYears(got[0])
+    const hi = halfYears(got[got.length - 1])
+    return lo === hi ? `about ${aboutYears(got[0])}` : `${lo} to ${aboutYears(got[got.length - 1])}`
+  }
+  const range = spread(kind)
+  const lead = `That's ${KIND_WORDS[kind].if}${range && range.includes(' to ') ? `: ${range}, depending on the area` : ''}.`
+  const others = otherKinds(kind).map((k) => {
+    const r = spread(k)
+    if (k === 'spend') return r ? `If the saving gets spent instead, buying is ahead in ${r}.` : `If the saving gets spent, buying still doesn't pull ahead within ${LIMIT} years.`
+    if (k === 'equity') return r ? `In equity funds it takes ${r}.` : 'In equity funds, renting stays ahead.'
+    return r ? `In an FD it takes ${r}.` : `In an FD, renting stays ahead.`
+  })
+  return { headline, sub: [lead, ...others].join(' ') }
 }
 
 export default function App() {
@@ -224,7 +230,6 @@ export default function App() {
     const inputs = toSimInputs({ ...scenario, ...investOption(k, scenario) })
     return { kind: k, breakEven: findBreakEven(inputs) }
   }), [scenario])
-  const altBreakEven = byInvestment.find((o) => o.kind === otherKind(kind)).breakEven
   const equityLimit = useMemo(() => equityThreshold(scenario, findBreakEven), [scenario])
 
   const compareRows = useMemo(() => compareAreas(scenario, simulate, findBreakEven), [scenario])
@@ -357,9 +362,13 @@ export default function App() {
                     ? `${capital(KIND_WORDS[kind].if)}. We don't project past ${LIMIT} years.`
                     : `That's around ${breakEvenYear}, ${KIND_WORDS[kind].if}. Leave before then and renting would have left you richer.`}
                 </p>
-                <p className={`mt-3 text-sm ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
-                  {KIND_WORDS[otherKind(kind)].short}: <strong className="text-white">{altBreakEven === null ? `not within ${LIMIT} years` : `about ${aboutYears(altBreakEven)}`}</strong>.
-                </p>
+                <ul className={`mt-3 space-y-0.5 text-sm ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
+                  {byInvestment.filter((o) => o.kind !== kind).map((o) => (
+                    <li key={o.kind}>
+                      {KIND_WORDS[o.kind].short}: <strong className="text-white">{o.breakEven === null ? 'renting stays ahead' : `about ${aboutYears(o.breakEven)}`}</strong>.
+                    </li>
+                  ))}
+                </ul>
                 <p className={`mt-1 text-sm ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
                   {rangeLow === rangeHigh
                     ? `Over ${adv.horizonYears} years the answer holds across the likely house-price growth for ${areaName} (${area.appreciationPct}–${area.appreciationListingPct}% a year).`
@@ -505,7 +514,7 @@ export default function App() {
                         ))}
                       </dl>
                       <p className="mt-2 text-sm leading-relaxed text-stone-700">
-                        An EMI forces you to save; renting leaves it up to you. The FD and equity cases assume every rupee is invested, every month, for years. Most people don't, so we start with it spent.
+                        An EMI forces you to save; renting leaves it up to you. The FD and equity cases assume every rupee of the saving is invested, every month, for years. Many people don't; “spent” shows that case, though it counts the renter's extra spending as worth nothing.
                         {equityLimit !== null && <> With equity funds, buying pulls ahead only if they earn under <strong>{equityLimit}% a year</strong>.</>}
                       </p>
                     </Field>
