@@ -22,7 +22,7 @@ jobs:
       - name: Work out what is due
         id: due
         env:
-          QUOTES_API: https://buyvsrent-quotes.coderkuttappan.workers.dev
+          QUOTES_API: https://buyvsrent-quotes.green-shape-a4ed.workers.dev
         run: echo "reminders=$(node scripts/reminders.mjs)" >> "$GITHUB_OUTPUT"
       - name: Open an issue for each reminder not already open
         env:
