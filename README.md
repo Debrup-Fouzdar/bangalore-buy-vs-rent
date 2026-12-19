@@ -8,7 +8,7 @@
 
 Most buy-vs-rent calculators assume one growth rate and ignore tax, transaction costs and what you do with the money you save by renting. This one models them, shows how sure it is about each area, and says plainly what it leaves out.
 
-> **Beta.** Every price, rent and growth figure is a researched estimate, not a quote. It shows the shape of the trade-off, not a verdict. Get real numbers for your own flat before deciding.
+> **Estimates, not quotes.** Every price, rent and growth figure is researched, not quoted. It shows the shape of the trade-off, not a verdict. Get real numbers for your own flat before deciding.
 
 ## How to use it
 

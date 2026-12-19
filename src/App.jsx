@@ -311,7 +311,6 @@ export default function App() {
         <div>
         <h1 className="text-xl font-bold tracking-tight text-stone-900 sm:text-2xl">
           Buy vs Rent <span className="text-teal-800">Bangalore</span>
-          <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-semibold uppercase tracking-wide text-amber-900">beta</span>
         </h1>
         <p className="mt-1 text-sm text-stone-700">No broker, no agenda.</p>
         {hpi.stale && (

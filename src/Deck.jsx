@@ -156,7 +156,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
                 aria-roledescription="slide"
                 aria-label={`${i + 1} of ${rows.length}: ${r.name}`}
                 className={`flex w-[calc(100%-3.5rem)] min-w-0 max-w-[22rem] shrink-0 grow-0 flex-col rounded-2xl border-2 bg-white p-[1.125rem] shadow-[0_1px_3px_rgba(28,25,23,0.08),0_6px_12px_-8px_rgba(28,25,23,0.18)] transition-colors sm:w-[calc((100%-0.75rem)/2)] sm:max-w-none ${
-                  r.name === highlight ? 'border-teal-700' : 'border-transparent'
+                  r.name === highlight ? 'border-transparent sm:border-teal-700' : 'border-transparent'
                 }`}
               >
                 <h3 className="text-lg font-semibold text-stone-900">{r.name} <span className="whitespace-nowrap font-normal text-stone-600">· {bhk}</span></h3>
