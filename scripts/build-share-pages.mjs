@@ -10,7 +10,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { simulate, findBreakEven, BREAK_EVEN_LIMIT_YEARS as LIMIT } from '../src/lib/calc.js'
 import { compareAreas, defaultsFor } from '../src/lib/scenario.js'
-import { years } from '../src/lib/format.js'
+import { aboutYears } from '../src/lib/format.js'
 
 const SITE = 'https://buyvsrent.coderkuttappan.com'
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
@@ -18,12 +18,13 @@ const esc = (t) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g
 const rows = compareAreas(defaultsFor(), simulate, findBreakEven)
 for (const r of rows) {
   const slug = r.name.toLowerCase().replace(/ /g, '-')
-  const fd = r.fd.breakEven === null ? `buying does not pull ahead of renting within ${LIMIT} years` : `buying pulls ahead of renting after about ${years(Math.round(r.fd.breakEven * 2) / 2)}`
-  const equity = r.equity.breakEven === null
-    ? `not within ${LIMIT} years${r.equityThreshold !== null ? `, unless they earn under ${r.equityThreshold}% a year` : ''}`
-    : `after about ${years(Math.round(r.equity.breakEven * 2) / 2)}`
-  const title = `${r.name}: ${fd}`
-  const description = `Typical 2 BHK in ${r.name}, with savings in a fixed deposit. With equity funds: ${equity}. Put in your own price and rent to see your answer.`
+  const about = (be) => `about ${aboutYears(be)}`
+  // lead with the page's default (the rent you save gets spent), then the
+  // fixed-deposit case, the same pair the page itself shows
+  const spend = r.spend.breakEven === null ? `buying does not pull ahead of renting within ${LIMIT} years` : `buying pulls ahead of renting after ${about(r.spend.breakEven)}`
+  const fd = r.fd.breakEven === null ? `not within ${LIMIT} years` : about(r.fd.breakEven)
+  const title = `${r.name}: ${spend}`
+  const description = `Typical 2 BHK in ${r.name}, if the rent you save gets spent. Invest it in a fixed deposit instead: ${fd}. Put in your own price and rent to see your answer.`
   const html = `<!doctype html>
 <html lang="en">
   <head>
@@ -41,10 +42,10 @@ for (const r of rows) {
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <script>location.replace('/' + (location.hash || '#a=' + ${JSON.stringify(encodeURIComponent(r.name).replace(/%20/g, '+'))}))</script>
+    <script>location.replace('/' + (location.hash || '#a=' + ${JSON.stringify(encodeURIComponent(r.name).replace(/%20/g, '+'))} + '&if=0'))</script>
   </head>
   <body>
-    <p><a href="/#a=${encodeURIComponent(r.name).replace(/%20/g, '+')}">Open ${esc(r.name)} in the Buy vs Rent Bangalore calculator</a></p>
+    <p><a href="/#a=${encodeURIComponent(r.name).replace(/%20/g, '+')}&amp;if=0">Open ${esc(r.name)} in the Buy vs Rent Bangalore calculator</a></p>
   </body>
 </html>
 `
