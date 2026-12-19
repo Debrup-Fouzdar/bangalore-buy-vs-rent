@@ -18,7 +18,7 @@ function circle(centre, km = 1.4, steps = 28) {
 }
 
 // colourFor(area) -> fill colour; labelFor(area) -> number on the map; tipFor(area) -> hover text
-export default function AreaMap({ data, colourFor, labelFor, tipFor, selected, onPick, big }) {
+export default function AreaMap({ data, colourFor, labelFor, tipFor, selected, onPick, big, fill }) {
   const holder = useRef(null)
   const mapRef = useRef(null)
   const shapes = useRef({}) // area name -> its polygons
@@ -113,7 +113,7 @@ export default function AreaMap({ data, colourFor, labelFor, tipFor, selected, o
   return (
     <div
       ref={holder}
-      className={`w-full overflow-hidden rounded-xl ${big ? 'min-h-[60vh] flex-1' : 'area-map'}`}
+      className={`w-full overflow-hidden rounded-xl ${big ? 'min-h-[60vh] flex-1' : fill ? 'min-h-[340px] flex-1' : 'area-map'}`}
       role="img"
       aria-label="Map of Bangalore with areas shaded by years until buying breaks even. The table of all areas has the same numbers."
     />

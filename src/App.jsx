@@ -364,9 +364,10 @@ export default function App() {
             </div>
           )}
         </div>
-        <aside className="hidden lg:block">
-          <div className="sticky top-6 mt-8">
-            <MapPanel rows={compareRows} kind={kind} selected={mapSelected} onPick={(name) => openArea(name)} />
+        {/* the map fills the column beside the deck, so both columns end together */}
+        <aside className="hidden lg:flex lg:flex-col">
+          <div className="mt-8 flex min-h-0 flex-1 flex-col">
+            <MapPanel rows={compareRows} kind={kind} selected={mapSelected} onPick={(name) => openArea(name)} fill />
           </div>
         </aside>
       </div>
