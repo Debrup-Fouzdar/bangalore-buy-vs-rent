@@ -42,7 +42,7 @@ export const MARKET = {
 
   // ── Financing norms ────────────────────────────────────────────────────
   financing: {
-    loanRatePct: 8,   // salaried, 750+ CIBIL (SBI ~7.5%, HDFC ~8%)
+    loanRatePct: 8.5, // salaried, 750+ CIBIL, after RBI took the repo rate to 6.00% (Dec 2026); typical range 8.0–9.25%
     tenureYears: 20,
   },
 

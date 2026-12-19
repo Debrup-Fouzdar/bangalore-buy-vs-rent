@@ -111,3 +111,18 @@ Source: RBI Database on Indian Economy, House Price Index publication (downloade
 - One number for the whole city, all housing types mixed. Area-to-area differences still come from listings.
 - The window matters: the same method gives 4.7% over five years. Ten years was chosen to smooth a jumpy series (Bangalore fell 11% in one quarter of 2021-22).
 - The index was rebased in 2022-23. In the one overlapping year compared (FY2023-24 → FY2024-25) the old series grew 6.4% and the new one 7.7%.
+
+## December 2026 refresh
+
+Repeat of the June method, read 18–19 December 2026.
+
+### What changed
+- **Loan rate default 8.0% → 8.5%.** RBI raised the repo rate from 5.25% to 5.50% (7 Oct 2026) and then to 6.00% (4 Dec 2026). Typical salaried 750+ rates across the large lenders now run about 8.25–8.75%; sensible range 8.0–9.25%.
+- **Area prices barely moved.** 13 of 20 mids unchanged; the rest moved −4% to +5% (June mid × the latest quarterly move, applied in full within ±5%, ignored past 10% as launch mix). Devanahalli +12.5% is a level correction: registered values had caught up with the old mid.
+- **Rents.** Core all-stock rents flat to soft (Indiranagar −11%, Koramangala −8%), east firmer (KR Puram, Varthur, Kadugodi). Hebbal's 2BHK mid fell from ₹40k to ₹30k because the older-stock and new-luxury markets there are about three times apart; confidence lowered to low. Most large moves reflect better anchoring on crowdsourced medians rather than market moves.
+- **New gated rents** raised where real new-gated listings were clearly above the yield result: Varthur, Devanahalli, KR Puram, Kadugodi, Electronic City, Horamavu, Thanisandra.
+- **Appreciation unchanged.** No new 10-year figures were available; June's values carry forward. The RBI-anchored default updates separately (Q2 2026-27: 7.14% a year over 10 years).
+- **Purchase costs unchanged:** stamp duty 5.6%, registration 2%, GST 5% / 1% / nil.
+
+### Weakest numbers
+Hebbal rents; Devanahalli (all fields); Varthur and Kadugodi rents (no crowdsourced anchor); Bannerghatta Road and Tumkur Road rents (mostly June values); 13 of 20 3BHK mids (derived from 2BHK ratios). Price mids are continuity values, not fresh readings, and may now be low for new gated stock in Horamavu, KR Puram, Varthur, Hennur and Devanahalli.
