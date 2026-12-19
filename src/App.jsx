@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { simulate, appreciationTippingPoint, findBreakEven, BREAK_EVEN_LIMIT_YEARS as LIMIT } from './lib/calc'
-import { inr, inrFull, inrShort, aboutYears, halfYears } from './lib/format'
+import { inr, inrFull, inrShort, aboutYears } from './lib/format'
 import { AREAS, BHK_PRESETS, DEFAULTS, CITY_APPRECIATION } from './data/areas'
 import { HPI_SOURCE_URL, hpiStatus } from './data/hpi'
 import { MARKET } from './markets/india'
@@ -239,10 +239,10 @@ export default function App() {
   const yourQuote = priceChanged || rentChanged
 
   const headline = breakEven === null
-    ? `Renting wins for ${LIMIT}+ years`
+    ? `Buying doesn't break even within ${LIMIT} years`
     : breakEven < 0.5
-    ? 'Buying wins almost at once'
-    : `Buy if you'll stay ${halfYears(breakEven)}+ years`
+    ? 'Buying breaks even almost at once'
+    : `Buying breaks even in ${aboutYears(breakEven)}`
 
   async function shareResult() {
     const slug = areaName.toLowerCase().replace(/ /g, '-')
@@ -290,8 +290,25 @@ export default function App() {
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-10">
         <div className="min-w-0">
           <section aria-labelledby="city-answer" className="mt-6 sm:mt-8">
-            <div className="mb-5 max-w-xs">
-              <Segmented label="Flat size" value={bhk} onChange={pickBhk} options={BHK_PRESETS.map((b) => ({ value: b.label, label: b.label }))} />
+            <div role="radiogroup" aria-label="Flat size" className="mb-4 flex items-center gap-1.5">
+              {BHK_PRESETS.map((b) => {
+                const on = b.label === bhk
+                return (
+                  <button
+                    key={b.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => pickBhk(b.label)}
+                    // 36px to look at, 44px to tap
+                    className={`relative h-9 rounded-full px-3.5 text-sm transition before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] ${
+                      on ? 'bg-teal-700 font-semibold text-white' : 'border border-stone-300 bg-white text-stone-800 hover:bg-stone-50'
+                    }`}
+                  >
+                    {b.label}
+                  </button>
+                )
+              })}
             </div>
             <h2 id="city-answer" className="max-w-[22ch] text-[1.75rem] font-bold leading-[1.12] tracking-tight text-stone-900 sm:text-4xl" style={{ textWrap: 'balance' }}>
               In most of Bangalore, buying a {bhk} breaks even in:
@@ -360,7 +377,7 @@ export default function App() {
                 <p className={`mt-2 text-base ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
                   {breakEven === null
                     ? `${capital(KIND_WORDS[kind].if)}. We don't project past ${LIMIT} years.`
-                    : `Buying breaks even around ${breakEvenYear}, ${KIND_WORDS[kind].if}. Leave before then and renting would have left you richer.`}
+                    : `Around ${breakEvenYear}, ${KIND_WORDS[kind].if}. Sell before then and renting would have left you richer.`}
                 </p>
                 <ul className={`mt-3 space-y-0.5 text-sm ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
                   {byInvestment.filter((o) => o.kind !== kind).map((o) => (

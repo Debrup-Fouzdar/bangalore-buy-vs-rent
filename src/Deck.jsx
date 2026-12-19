@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import useEmblaCarousel from 'embla-carousel-react'
+import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures'
 import { halfYears, inr, inrFull } from './lib/format'
 import { BREAK_EVEN_LIMIT_YEARS as LIMIT } from './lib/calc'
 import { Arrow, Select } from './ui'
@@ -17,15 +18,17 @@ function flipLine(t, assumed, horizon) {
 const years = (be) => (be === null ? `${LIMIT}+ years` : halfYears(be) === '1' ? '1 year' : `${halfYears(be)} years`)
 const roundK = (v) => Math.round(v / 1000) * 1000
 
-// Embla: one card per swipe (no skipping on a hard fling), centred on a phone,
-// left-aligned from 640px. containScroll is off so every card keeps its own
-// snap point and snap index = card index.
+// Embla: one card per swipe (no skipping on a hard fling). On a phone one card
+// is centred with its neighbours peeking. From 640px two whole cards show,
+// left-aligned; keepSnaps stops the row at its end without merging the last
+// cards' snap points, so snap index = card index everywhere.
+// The wheel plugin lets a trackpad or mouse wheel swipe the deck.
 const OPTIONS = {
   align: 'center',
   containScroll: false,
   skipSnaps: false,
   breakpoints: {
-    '(min-width: 640px)': { align: 'start' },
+    '(min-width: 640px)': { align: 'start', containScroll: 'keepSnaps' },
     '(prefers-reduced-motion: reduce)': { duration: 0 },
   },
 }
@@ -35,7 +38,7 @@ const OPTIONS = {
 export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen, onMap, onQuote, mapOpen, flipAt, horizonYears, highlight }) {
   const at = (name) => Math.max(0, rows.findIndex((r) => r.name === name))
   const [startIndex] = useState(() => at(current))
-  const [viewport, embla] = useEmblaCarousel({ ...OPTIONS, startIndex })
+  const [viewport, embla] = useEmblaCarousel({ ...OPTIONS, startIndex }, [WheelGesturesPlugin({ forceWheelAxis: 'x' })])
   const order = rows.map((r) => r.name).join('|')
   const [index, setIndex] = useState(startIndex) // the card on show, set only from Embla's events
   const latest = useRef({ rows, current, onCentre })
@@ -147,7 +150,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
                 key={r.name}
                 aria-roledescription="slide"
                 aria-label={`${i + 1} of ${rows.length}: ${r.name}`}
-                className={`flex w-[85%] min-w-0 max-w-[22rem] shrink-0 grow-0 flex-col rounded-2xl border-2 bg-white p-[1.125rem] shadow-[0_1px_3px_rgba(28,25,23,0.08),0_8px_24px_-12px_rgba(28,25,23,0.18)] transition-colors sm:w-[calc((100%-0.75rem)/1.6)] sm:max-w-[26rem] ${
+                className={`flex w-[85%] min-w-0 max-w-[22rem] shrink-0 grow-0 flex-col rounded-2xl border-2 bg-white p-[1.125rem] shadow-[0_1px_3px_rgba(28,25,23,0.08),0_8px_24px_-12px_rgba(28,25,23,0.18)] transition-colors sm:w-[calc((100%-0.75rem)/2)] sm:max-w-none ${
                   r.name === highlight ? 'border-teal-700' : 'border-transparent'
                 }`}
               >
