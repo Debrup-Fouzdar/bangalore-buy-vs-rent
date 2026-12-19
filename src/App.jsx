@@ -6,11 +6,11 @@ import { HPI_SOURCE_URL, hpiStatus } from './data/hpi'
 import { MARKET } from './markets/india'
 import {
   defaultRent, defaultsFor, sizeCosts, defaultInteriors, toSimInputs, dealPrice,
-  investOption, compareAreas, equityThreshold, areaScenario, INVEST_KINDS, FD_RETURN, EQUITY_RETURN,
+  investOption, compareAreas, equityThreshold, areaScenario, FD_RETURN, EQUITY_RETURN,
 } from './lib/scenario'
 import { readLink, writeLink, investKind } from './lib/link'
 import Deck from './Deck'
-import { KIND_WORDS, otherKinds } from './lib/kinds'
+import { KIND_WORDS, KINDS } from './lib/kinds'
 import MapPanel from './MapPanel'
 import NetWorth from './NetWorth'
 import Explore from './Explore'
@@ -28,31 +28,19 @@ const TIERS = [['low', 'Lower end'], ['mid', 'Typical'], ['high', 'Premium']]
 const tierRent = (area, bhk, tier) => Math.round(defaultRent(area, bhk) * area.pricePerSqft[tier] / area.pricePerSqft.mid / 500) * 500
 
 const capital = (t) => t[0].toUpperCase() + t.slice(1)
-const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]
 const byKind = (kind) => (a, b) => (a[kind].breakEven ?? 99) - (b[kind].breakEven ?? 99) || (a.fd.breakEven ?? 99) - (b.fd.breakEven ?? 99)
 
-// The city answer, worked out from every area so it follows each data refresh.
-function cityAnswer(rows, kind) {
-  const reached = rows.map((r) => r[kind].breakEven).filter((b) => b !== null)
-  const headline = reached.length
-    ? <>Buying pulls ahead of renting in about <span className="text-teal-800">{aboutYears(median(reached))}</span> in a typical Bangalore area.</>
-    : <>In no Bangalore area does buying pull ahead of renting within {LIMIT} years.</>
-  const spread = (k) => {
-    const got = rows.map((r) => r[k].breakEven).filter((b) => b !== null).sort((a, b) => a - b)
-    if (!got.length) return null
-    const lo = halfYears(got[0])
-    const hi = halfYears(got[got.length - 1])
-    return lo === hi ? `about ${aboutYears(got[0])}` : `${lo} to ${aboutYears(got[got.length - 1])}`
-  }
-  const range = spread(kind)
-  const lead = `That's ${KIND_WORDS[kind].if}${range && range.includes(' to ') ? `: ${range}, depending on the area` : ''}.`
-  const others = otherKinds(kind).map((k) => {
-    const r = spread(k)
-    if (k === 'spend') return r ? `If the saving gets spent instead, buying is ahead in ${r}.` : `If the saving gets spent, buying still doesn't pull ahead within ${LIMIT} years.`
-    if (k === 'equity') return r ? `In equity funds it takes ${r}.` : 'In equity funds, renting stays ahead.'
-    return r ? `In an FD it takes ${r}.` : `In an FD, renting stays ahead.`
+// The city answer, worked out from every area so it follows each data refresh:
+// for each money choice, the middle area's break-even, in whole years. An area
+// that doesn't break even within the limit counts as "25+", so if most areas
+// don't, the line says 25+.
+function cityAnswer(rows) {
+  return KINDS.map((k) => {
+    const all = rows.map((r) => r[k].breakEven ?? Infinity).sort((a, b) => a - b)
+    const mid = all[Math.floor(all.length / 2)]
+    const n = Math.max(1, Math.round(mid))
+    return { kind: k, years: mid === Infinity || mid > LIMIT ? `${LIMIT}+ years` : `~${n} ${n === 1 ? 'year' : 'years'}`, never: mid === Infinity }
   })
-  return { headline, sub: [lead, ...others].join(' ') }
 }
 
 export default function App() {
@@ -226,7 +214,7 @@ export default function App() {
   const breakEven = useMemo(() => findBreakEven(simInputs), [simInputs])
   const breakEvenYear = breakEven === null ? null : new Date().getFullYear() + Math.round(breakEven)
 
-  const byInvestment = useMemo(() => INVEST_KINDS.map((k) => {
+  const byInvestment = useMemo(() => KINDS.map((k) => {
     const inputs = toSimInputs({ ...scenario, ...investOption(k, scenario) })
     return { kind: k, breakEven: findBreakEven(inputs) }
   }), [scenario])
@@ -239,7 +227,7 @@ export default function App() {
   const flipAt = useMemo(() => Object.fromEntries(compareRows.map((r) => [
     r.name, appreciationTippingPoint(toSimInputs(areaScenario(scenario, r.name)), 0, 30, 14),
   ])), [compareRows, scenario])
-  const city = cityAnswer(compareRows, kind)
+  const city = cityAnswer(compareRows)
 
   const verdictAt = (pct) => simulate({ ...simInputs, appreciationPct: pct }).verdict
   const rangeLow = verdictAt(area.appreciationPct)
@@ -251,17 +239,17 @@ export default function App() {
   const yourQuote = priceChanged || rentChanged
 
   const headline = breakEven === null
-    ? `Renting stays ahead for at least ${LIMIT} years`
+    ? `Renting wins for ${LIMIT}+ years`
     : breakEven < 0.5
-    ? 'Buying is ahead almost at once'
-    : `Buying pulls ahead after about ${aboutYears(breakEven)}`
+    ? 'Buying wins almost at once'
+    : `Buy if you'll stay ${halfYears(breakEven)}+ years`
 
   async function shareResult() {
     const slug = areaName.toLowerCase().replace(/ /g, '-')
     const url = `${window.location.origin}/a/${slug}/${window.location.hash}`
     const text = breakEven === null
       ? `In ${areaName}, renting a ${bhk} stays ahead of buying for ${LIMIT}+ years on my numbers. Check your own:`
-      : `In ${areaName}, buying a ${bhk} pulls ahead of renting after about ${aboutYears(breakEven)} on my numbers. Check your own:`
+      : `In ${areaName}, buying a ${bhk} breaks even with renting in ${aboutYears(breakEven)} on my numbers. Check your own:`
     count('share')
     try {
       if (navigator.share) await navigator.share({ title: 'Buy vs Rent Bangalore', text, url })
@@ -302,10 +290,22 @@ export default function App() {
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-10">
         <div className="min-w-0">
           <section aria-labelledby="city-answer" className="mt-6 sm:mt-8">
+            <div className="mb-5 max-w-xs">
+              <Segmented label="Flat size" value={bhk} onChange={pickBhk} options={BHK_PRESETS.map((b) => ({ value: b.label, label: b.label }))} />
+            </div>
             <h2 id="city-answer" className="max-w-[22ch] text-[1.75rem] font-bold leading-[1.12] tracking-tight text-stone-900 sm:text-4xl" style={{ textWrap: 'balance' }}>
-              {city.headline}
+              In most of Bangalore, buying a {bhk} breaks even in:
             </h2>
-            <p className="mt-3 max-w-prose text-base leading-relaxed text-stone-700">{city.sub}</p>
+            <ul className="mt-4 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2.5">
+              {city.map((c) => (
+                <li key={c.kind} className="contents">
+                  <span className={`whitespace-nowrap text-2xl font-bold leading-none tracking-tight tabular-nums sm:text-3xl ${c.kind === kind ? 'text-teal-800' : 'text-stone-900'}`}>{c.years}</span>
+                  <span className="text-base leading-snug text-stone-700">
+                    {KIND_WORDS[c.kind][c.kind === 'fd' ? 'if' : 'row']}{c.kind === 'equity' && c.never ? '. Renting wins.' : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </section>
 
           <Deck
@@ -360,12 +360,12 @@ export default function App() {
                 <p className={`mt-2 text-base ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
                   {breakEven === null
                     ? `${capital(KIND_WORDS[kind].if)}. We don't project past ${LIMIT} years.`
-                    : `That's around ${breakEvenYear}, ${KIND_WORDS[kind].if}. Leave before then and renting would have left you richer.`}
+                    : `Buying breaks even around ${breakEvenYear}, ${KIND_WORDS[kind].if}. Leave before then and renting would have left you richer.`}
                 </p>
                 <ul className={`mt-3 space-y-0.5 text-sm ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
                   {byInvestment.filter((o) => o.kind !== kind).map((o) => (
                     <li key={o.kind}>
-                      {KIND_WORDS[o.kind].short}: <strong className="text-white">{o.breakEven === null ? 'renting stays ahead' : `about ${aboutYears(o.breakEven)}`}</strong>.
+                      {KIND_WORDS[o.kind].short}: <strong className="text-white">{o.breakEven === null ? `${LIMIT}+ years, renting wins` : aboutYears(o.breakEven)}</strong>.
                     </li>
                   ))}
                 </ul>
@@ -398,7 +398,7 @@ export default function App() {
 
               <div className="rounded-2xl bg-white px-5 shadow-sm">
                 <Disclosure
-                  title="Change the numbers"
+                  title="Edit numbers"
                   summary="Size, price, rent and down payment, or a real quote"
                   open={flatOpen}
                   onToggle={() => setFlatOpen(!flatOpen)}
@@ -488,42 +488,42 @@ export default function App() {
 
                 <Disclosure
                   title="What would change this?"
-                  summary="Where the rent you save goes, and how fast prices grow"
+                  summary="Where the difference goes, and how fast prices grow"
                   open={whatOpen}
                   onToggle={() => setWhatOpen(!whatOpen)}
                   headingLevel={3}
                 >
                   <div className="space-y-6">
-                    <Field as="fieldset" label="Each month, the rent you save would be…">
+                    <Field as="fieldset" label="What renting saves you each month goes into…">
                       <Segmented
-                        label="Where the rent you save goes"
+                        label="Where the difference goes"
                         value={kind}
                         onChange={pickInvest}
                         options={[
-                          { value: 'spend', label: 'Spent' },
                           { value: 'fd', label: `FD ${FD_RETURN}%` },
-                          { value: 'equity', label: `Equity ${EQUITY_RETURN}%` },
+                          { value: 'spend', label: 'Spend it' },
+                          { value: 'equity', label: `Mutual funds ${EQUITY_RETURN}%` },
                         ]}
                       />
                       <dl className="mt-3 divide-y divide-stone-200 border-y border-stone-200 text-sm">
                         {byInvestment.map((o) => (
                           <div key={o.kind} className={`flex justify-between gap-3 py-2.5 ${o.kind === kind ? 'font-semibold text-teal-900' : ''}`}>
                             <dt>{KIND_WORDS[o.kind].short}</dt>
-                            <dd className="tabular-nums">{o.breakEven === null ? `not within ${LIMIT} years` : aboutYears(o.breakEven)}</dd>
+                            <dd className="tabular-nums">{o.breakEven === null ? `${LIMIT}+ years, renting wins` : aboutYears(o.breakEven)}</dd>
                           </div>
                         ))}
                       </dl>
                       <p className="mt-2 text-sm leading-relaxed text-stone-700">
-                        An EMI forces you to save; renting leaves it up to you. The FD and equity cases assume every rupee of the saving is invested, every month, for years. Many people don't; “spent” shows that case, though it counts the renter's extra spending as worth nothing.
-                        {equityLimit !== null && <> With equity funds, buying pulls ahead only if they earn under <strong>{equityLimit}% a year</strong>.</>}
+                        An EMI forces you to save; renting doesn't. The FD and mutual-fund cases assume every rupee of the difference is invested, every month, for years. Many people don't; “spend it” shows that case, though it counts the renter's extra spending as worth nothing. The difference shrinks over the years as rent rises.
+                        {equityLimit !== null && <> With mutual funds, buying breaks even only if they earn under <strong>{equityLimit}% a year</strong>.</>}
                       </p>
                     </Field>
 
                     {kind !== 'spend' && (
-                      <Field label="How much of the saving you'd actually invest" hint={`${adv.investFraction}%`}>
+                      <Field label="How much of the difference you'd actually invest" hint={`${adv.investFraction}%`}>
                         <input
                           type="range" min={0} max={100} step={5} value={adv.investFraction}
-                          aria-label="Share of the saving you'd invest" aria-valuetext={`${adv.investFraction}%`}
+                          aria-label="Share of the difference you'd invest" aria-valuetext={`${adv.investFraction}%`}
                           onChange={(e) => setAdv({ ...adv, investFraction: Number(e.target.value) })}
                           className="h-11 w-full accent-teal-700"
                         />
@@ -590,7 +590,7 @@ export default function App() {
                 <Disclosure title="Loan and other assumptions" summary="Loan rate and tenure, rent and upkeep rises, stamp duty, selling cost" open={panel === 'loan'} onToggle={() => setPanel(panel === 'loan' ? null : 'loan')}>
                   <LoanFields adv={adv} setAdv={setAdv} />
                 </Disclosure>
-                <Disclosure title="Investment return and tax" summary="For the FD and equity cases" open={panel === 'invest'} onToggle={() => setPanel(panel === 'invest' ? null : 'invest')}>
+                <Disclosure title="Investment return and tax" summary="For the FD and mutual-fund cases" open={panel === 'invest'} onToggle={() => setPanel(panel === 'invest' ? null : 'invest')}>
                   <InvestTaxFields adv={adv} setAdv={setAdv} />
                 </Disclosure>
                 <div className="flex flex-wrap items-center gap-3 border-t border-stone-200 py-3">

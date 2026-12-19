@@ -14,20 +14,20 @@ export default function Explore({ rows, kind, onPick, open, setOpen }) {
   const sorted = [...rows].sort((a, b) => (a[kind].breakEven ?? 99) - (b[kind].breakEven ?? 99) || (a.fd.breakEven ?? 99) - (b.fd.breakEven ?? 99))
   return (
     <section aria-labelledby="explore-title" className="mt-12">
-      <h2 id="explore-title" className="mb-2 text-lg font-semibold text-stone-900">The full picture</h2>
+      <h2 id="explore-title" className="mb-2 text-lg font-semibold text-stone-900">All the details</h2>
 
       <Disclosure id="all-areas" title="All areas as a table" summary="Every area, with each money choice side by side" open={open === 'table'} onToggle={() => toggle('table')}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[32rem] text-left text-sm">
             <caption className="pb-2 text-left text-sm text-stone-700">
-              Years until buying pulls ahead of renting, for a typical flat. House prices grow at the official rate, so these lean cautious on buying.
+              Years until buying breaks even with renting, for a typical flat. House prices grow at the official rate, so these lean cautious on buying.
             </caption>
             <thead>
               <tr className="border-b border-stone-300 text-stone-700">
                 <th scope="col" className="py-2 pr-3 font-semibold">Area</th>
-                <th scope="col" className="py-2 pr-3 font-semibold">If it gets spent</th>
+                <th scope="col" className="py-2 pr-3 font-semibold">Spend it</th>
                 <th scope="col" className="py-2 pr-3 font-semibold">In an FD</th>
-                <th scope="col" className="py-2 font-semibold">In equity funds</th>
+                <th scope="col" className="py-2 font-semibold">Mutual funds</th>
               </tr>
             </thead>
             <tbody>
@@ -67,7 +67,7 @@ export default function Explore({ rows, kind, onPick, open, setOpen }) {
           <p><strong className="text-stone-900">The past is not a forecast.</strong> In the official series Bangalore grew faster before 2020 than after it. A 10-year average smooths that out; it doesn't predict the next ten.</p>
           <p><strong className="text-stone-900">Rents</strong> are for the same kind of flat the price describes, a recently built apartment in a gated complex, so both sides compare the same home.</p>
           <p><strong className="text-stone-900">Tax is applied to both sides.</strong> Under the old regime the buyer gets the home-loan interest deduction and the renter gets the HRA exemption; under the new regime neither does. FD interest is taxed at your slab every year. Net worth is compared after cashing out: the home-sale gain and equity-fund gains are each taxed at {MARKET.tax.propertyGainsTaxPct}%.</p>
-          <p><strong className="text-stone-900">Where the spare money goes.</strong> The page starts with the saving in a fixed deposit: the same money on both sides, with the renter investing the difference. Equity funds earn more, and there renting stays ahead. “Spent” shows what happens if the renter spends the difference instead; buying then pulls ahead fast, but only because the renter's extra spending counts as worth nothing.</p>
+          <p><strong className="text-stone-900">Where the spare money goes.</strong> Renting usually costs less each month than owning; that gap is “the difference”. The page starts with the difference in a fixed deposit: the same money on both sides, with the renter investing it. Mutual funds (equity) earn more, and there renting stays ahead. “Spend it” shows what happens if the renter spends the difference instead; buying then breaks even fast, but only because the renter's extra spending counts as worth nothing.</p>
         </div>
       </Disclosure>
 

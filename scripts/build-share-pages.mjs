@@ -1,6 +1,6 @@
 // Runs after the site is built. Writes one small page per area at
 // dist/a/<area>/index.html. Each carries that area's headline for link
-// previews ("Whitefield: buying pulls ahead after about 6 years"), then sends
+// previews ("Whitefield: buying breaks even in 6 years"), then sends
 // the visitor straight to the calculator with their scenario intact.
 //
 // Link previews are fetched by servers that never see the part of a link after
@@ -18,14 +18,14 @@ const esc = (t) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g
 const rows = compareAreas(defaultsFor(), simulate, findBreakEven)
 for (const r of rows) {
   const slug = r.name.toLowerCase().replace(/ /g, '-')
-  const about = (be) => `about ${aboutYears(be)}`
+  const about = (be) => aboutYears(be)
   // lead with the page's default (the saving goes into a fixed deposit), then
   // the other two cases, as the page itself shows them
-  const fd = r.fd.breakEven === null ? `buying does not pull ahead of renting within ${LIMIT} years` : `buying pulls ahead of renting after ${about(r.fd.breakEven)}`
+  const fd = r.fd.breakEven === null ? `buying doesn't break even within ${LIMIT} years` : `buying breaks even in ${about(r.fd.breakEven)}`
   const spend = r.spend.breakEven === null ? `not within ${LIMIT} years` : about(r.spend.breakEven)
-  const equity = r.equity.breakEven === null ? 'renting stays ahead' : about(r.equity.breakEven)
+  const equity = r.equity.breakEven === null ? 'renting wins' : about(r.equity.breakEven)
   const title = `${r.name}: ${fd}`
-  const description = `Typical 2 BHK in ${r.name}, with the rent you save in a fixed deposit. If the saving gets spent: ${spend}. In equity funds: ${equity}. Put in your own price and rent to see your answer.`
+  const description = `Typical 2 BHK in ${r.name}, if you put what renting saves you in an FD. If you spend it: ${spend}. In mutual funds: ${equity}. Put in your own price and rent to see your answer.`
   const html = `<!doctype html>
 <html lang="en">
   <head>

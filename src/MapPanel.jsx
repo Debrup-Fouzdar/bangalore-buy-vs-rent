@@ -6,7 +6,7 @@ import { KIND_WORDS } from './lib/kinds'
 // the map and its library load only when the map is shown
 const AreaMap = lazy(() => import('./AreaMap'))
 
-// One hue, darker = buying pulls ahead sooner. Every area also prints its
+// One hue, darker = buying breaks even sooner. Every area also prints its
 // number, so colour is never the only signal.
 const STEPS = [
   { upTo: 3, label: 'under 3', hex: '#134e4a' },
@@ -20,7 +20,7 @@ const NEVER = { label: `not within ${LIMIT}`, hex: '#a8a29e' }
 const stepFor = (be) => (be === null ? NEVER : STEPS.find((s) => be < s.upTo))
 const label = (be) => (be === null ? `${LIMIT}+` : halfYears(be))
 
-// The city map: each area shaded by years until buying pulls ahead, for the
+// The city map: each area shaded by years until buying breaks even, for the
 // money choice the visitor has picked. Tapping an area opens it.
 export default function MapPanel({ rows, kind, selected, onPick }) {
   const [mapData, setMapData] = useState(null)
@@ -32,7 +32,7 @@ export default function MapPanel({ rows, kind, selected, onPick }) {
 
   return (
     <section aria-labelledby="map-title" className="rounded-2xl bg-white p-4 shadow-sm">
-      <h2 id="map-title" className="text-base font-semibold text-stone-900">Years until buying pulls ahead, by area</h2>
+      <h2 id="map-title" className="text-base font-semibold text-stone-900">Years until buying breaks even, by area</h2>
       <p className="mt-1 text-sm text-stone-700">{KIND_WORDS[kind].if[0].toUpperCase() + KIND_WORDS[kind].if.slice(1)}. Tap an area to open it.</p>
       <ul className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-700" aria-label="Key, in years">
         <li className="font-medium">Years:</li>

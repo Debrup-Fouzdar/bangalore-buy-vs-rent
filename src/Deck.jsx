@@ -1,148 +1,104 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import useEmblaCarousel from 'embla-carousel-react'
 import { halfYears, inr, inrFull } from './lib/format'
 import { BREAK_EVEN_LIMIT_YEARS as LIMIT } from './lib/calc'
 import { Arrow, Select } from './ui'
-import { KIND_WORDS, otherKinds } from './lib/kinds'
-
-// the scroll position that shows card c: centred on a phone, left-aligned on
-// a wider screen
-function anchor(track, c) {
-  const first = track.firstElementChild
-  if (window.matchMedia?.('(min-width: 640px)').matches) return c.offsetLeft - (first?.offsetLeft ?? 0)
-  return c.offsetLeft - (track.clientWidth - c.offsetWidth) / 2
-}
+import { KIND_WORDS, KINDS } from './lib/kinds'
 
 // does the answer survive slower price growth? One line per card.
-function flipLine(t, assumed, horizon) {
+function flipLine(t, assumed) {
   if (t === undefined) return null
-  if (t === null) return `Over ${horizon} years, renting stays ahead even with fast price growth.`
-  if (t <= 0) return `Over ${horizon} years, holds even if prices don't grow at all.`
-  if (assumed >= t) return `Over ${horizon} years, holds unless prices grow under ${t.toFixed(1)}% a year.`
-  return `Close call: over ${horizon} years, buying needs prices to grow over ${t.toFixed(1)}% a year.`
+  if (t === null) return 'Renting stays ahead even with fast price growth.'
+  if (t <= 0) return "Holds even if prices don't grow at all."
+  if (assumed >= t) return `Holds unless prices grow under ${t.toFixed(1)}% a year.`
+  return `Close call: buying needs prices to grow over ${t.toFixed(1)}% a year.`
 }
 
-// scroll the deck ourselves; `moving` stays set (so our own scroll events are
-// ignored) until the deck has actually landed on the target
-function glide(moving, el, target, smooth) {
-  moving.current = true
-  el.scrollTo({ left: target, behavior: smooth ? 'smooth' : 'instant' })
-  const started = Date.now()
-  const check = () => {
-    if (Math.abs(el.scrollLeft - target) <= 2 || Date.now() - started > 1500) moving.current = false
-    else requestAnimationFrame(check)
-  }
-  requestAnimationFrame(check)
+const years = (be) => (be === null ? `${LIMIT}+ years` : halfYears(be) === '1' ? '1 year' : `${halfYears(be)} years`)
+const roundK = (v) => Math.round(v / 1000) * 1000
+
+// Embla: one card per swipe (no skipping on a hard fling), centred on a phone,
+// left-aligned from 640px. containScroll is off so every card keeps its own
+// snap point and snap index = card index.
+const OPTIONS = {
+  align: 'center',
+  containScroll: false,
+  skipSnaps: false,
+  breakpoints: {
+    '(min-width: 640px)': { align: 'start' },
+    '(prefers-reduced-motion: reduce)': { duration: 0 },
+  },
 }
 
-const yearsBig = (be) => (be === null ? `${LIMIT}+` : halfYears(be))
+// One answer card per area, fastest first. Swipe on touch; the arrow buttons,
+// arrow keys and the area picker do the same for a mouse or keyboard.
+export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen, onMap, onQuote, mapOpen, flipAt, highlight }) {
+  const at = (name) => Math.max(0, rows.findIndex((r) => r.name === name))
+  const [startIndex] = useState(() => at(current))
+  const [viewport, embla] = useEmblaCarousel({ ...OPTIONS, startIndex })
+  const order = rows.map((r) => r.name).join('|')
+  const index = at(current) // the page's current area is the card on show
+  const latest = useRef({ rows, current, onCentre })
+  useLayoutEffect(() => { latest.current = { rows, current, onCentre } })
 
-// One answer card per area, fastest first. A swipe or trackpad scroll does the
-// swiping; the arrow buttons and the area picker do the same for a mouse or
-// keyboard.
-export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen, onMap, onQuote, mapOpen, flipAt, horizonYears, highlight }) {
-  const track = useRef(null)
-  const cards = useRef({})
-  const fromScroll = useRef(null) // the area the user scrolled to, so we don't scroll back at them
-  const moving = useRef(false) // true while we scroll the deck ourselves
-  const placed = useRef(false) // the first placement (page load, shared link) jumps, never animates
-  const [index, setIndex] = useState(() => Math.max(0, rows.findIndex((r) => r.name === current)))
-  const others = otherKinds(kind)
-
-  // A swipe pages one card in the direction you moved, even a short one; a
-  // long fling can carry further. Nothing ever snaps back against the swipe.
+  // a swipe, an arrow or a key landed on a card: tell the page which area it is
   useEffect(() => {
-    const el = track.current
-    if (!el) return
-    let from = null // the card the gesture started on
-    let touching = false
-    let timer = 0
-    const nearest = () => {
-      let best = 0
-      let bestDist = Infinity
-      rows.forEach((r, i) => {
-        const c = cards.current[r.name]
-        if (!c) return
-        const d = Math.abs(anchor(el, c) - el.scrollLeft)
-        if (d < bestDist) { bestDist = d; best = i }
-      })
-      return best
+    if (!embla) return
+    const onSelect = () => {
+      const i = embla.selectedScrollSnap()
+      const { rows: list, current: cur, onCentre: centre } = latest.current
+      if (list[i] && list[i].name !== cur) centre(list[i].name)
     }
-    const settle = () => {
-      if (moving.current || touching || from === null) return
-      const start = from
-      from = null
-      const startCard = cards.current[rows[start].name]
-      const moved = el.scrollLeft - anchor(el, startCard)
-      let to = start
-      if (Math.abs(moved) > 16) {
-        const near = nearest()
-        to = moved > 0 ? Math.max(near, start + 1) : Math.min(near, start - 1)
-        to = Math.min(Math.max(to, 0), rows.length - 1)
-      }
-      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      glide(moving, el, anchor(el, cards.current[rows[to].name]), !reduce)
-      setIndex(to)
-      if (rows[to].name !== current) {
-        fromScroll.current = rows[to].name
-        onCentre(rows[to].name)
-      }
+    embla.on('select', onSelect)
+    return () => { embla.off('select', onSelect) }
+  }, [embla])
+
+  // Embla snaps a short flick back to the card it started on. A deliberate
+  // short flick (over 30px) should still turn one card in its direction.
+  useEffect(() => {
+    if (!embla) return
+    const root = embla.rootNode()
+    let x0 = null
+    let from = 0
+    const down = (e) => { x0 = e.clientX; from = embla.selectedScrollSnap() }
+    const up = (e) => {
+      if (x0 === null) return
+      const dx = e.clientX - x0
+      x0 = null
+      setTimeout(() => {
+        if (embla.selectedScrollSnap() !== from || Math.abs(dx) < 30) return
+        if (dx < 0) embla.scrollNext()
+        else embla.scrollPrev()
+      }, 0)
     }
-    const later = (ms) => { clearTimeout(timer); timer = setTimeout(settle, ms) }
-    const onScroll = () => {
-      if (moving.current) return // a scroll we started; it passes other cards on the way
-      if (from === null) from = Math.max(0, rows.findIndex((r) => r.name === current))
-      setIndex(nearest())
-      later(160)
-    }
-    const onTouchStart = () => { touching = true; clearTimeout(timer) }
-    const onTouchEnd = () => { touching = false; later(160) }
-    const onScrollEnd = () => { clearTimeout(timer); settle() }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    el.addEventListener('touchstart', onTouchStart, { passive: true })
-    el.addEventListener('touchend', onTouchEnd, { passive: true })
-    el.addEventListener('touchcancel', onTouchEnd, { passive: true })
-    el.addEventListener('scrollend', onScrollEnd)
+    root.addEventListener('pointerdown', down)
+    root.addEventListener('pointerup', up)
+    root.addEventListener('pointercancel', up)
     return () => {
-      clearTimeout(timer)
-      el.removeEventListener('scroll', onScroll)
-      el.removeEventListener('touchstart', onTouchStart)
-      el.removeEventListener('touchend', onTouchEnd)
-      el.removeEventListener('touchcancel', onTouchEnd)
-      el.removeEventListener('scrollend', onScrollEnd)
+      root.removeEventListener('pointerdown', down)
+      root.removeEventListener('pointerup', up)
+      root.removeEventListener('pointercancel', up)
     }
-  }, [rows, current, onCentre])
+  }, [embla])
 
-  // when the area changes from outside (map, picker, link), bring its card in
+  // the area changed from outside (map, picker, link), or the cards were
+  // re-sorted (flat size, money choice): bring its card in. Re-measure first
+  // when the order changed, since the cards moved under Embla.
+  const lastOrder = useRef(order)
   useEffect(() => {
-    const c = cards.current[current]
-    const el = track.current
-    if (!c || !el) return
-    setIndex(Math.max(0, rows.findIndex((r) => r.name === current)))
-    if (fromScroll.current === current) { fromScroll.current = null; return }
-    const target = anchor(el, c)
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    const smooth = placed.current && !reduce
-    placed.current = true
-    if (Math.abs(el.scrollLeft - target) > 4) glide(moving, el, target, smooth)
-  }, [current, rows])
+    if (!embla) return
+    const resorted = lastOrder.current !== order
+    lastOrder.current = order
+    if (resorted) embla.reInit()
+    const i = at(current)
+    if (embla.selectedScrollSnap() !== i) embla.scrollTo(i, resorted)
+  }, [embla, current, order]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // a resize moves the cards; put the current card back in place
-  useEffect(() => {
-    const el = track.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(() => {
-      const c = cards.current[current]
-      if (!c) return
-      glide(moving, el, anchor(el, c), false)
-    })
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [current])
-
-  const go = (step) => {
-    const next = rows[Math.min(Math.max(index + step, 0), rows.length - 1)]
-    if (next) onCentre(next.name)
-  }
+  const go = useCallback((step) => {
+    if (!embla) return
+    if (step > 0) embla.scrollNext()
+    else embla.scrollPrev()
+  }, [embla])
 
   return (
     <section aria-labelledby="deck-title" className="mt-6">
@@ -163,63 +119,67 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
         </div>
       </div>
       <div
-        ref={track}
+        ref={viewport}
         role="region"
         aria-roledescription="carousel"
         aria-label={`Areas, fastest first. Showing ${index + 1} of ${rows.length}.`}
-        className={`deck -mx-4 mt-3 flex gap-3 overflow-x-auto overscroll-x-contain px-[7.5%] pb-3 pt-1 sm:mx-0 sm:px-0.5 ${index < rows.length - 1 ? 'deck-more' : ''}`}
+        tabIndex={0}
+        className="-mx-4 mt-3 overflow-hidden pb-3 pt-1 outline-none focus-visible:ring-2 focus-visible:ring-teal-700 sm:mx-0"
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') { e.preventDefault(); go(1) }
           if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) }
         }}
       >
-        {rows.map((r, i) => {
-          const be = r[kind].breakEven
-          return (
-            <article
-              key={r.name}
-              ref={(el) => { cards.current[r.name] = el }}
-              aria-roledescription="slide"
-              aria-label={`${i + 1} of ${rows.length}: ${r.name}`}
-              className={`flex w-[85%] max-w-[22rem] shrink-0 flex-col rounded-2xl border-2 bg-white p-[1.125rem] shadow-[0_1px_3px_rgba(28,25,23,0.08),0_8px_24px_-12px_rgba(28,25,23,0.18)] transition sm:w-[calc((100%-1.5rem)/2.25)] sm:max-w-none ${
-                r.name === highlight ? 'border-teal-700' : 'border-transparent'
-              }`}
-            >
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-base font-semibold text-stone-900">{r.name}</h3>
-                <span className="text-xs text-stone-600 tabular-nums">#{i + 1} of {rows.length}</span>
-              </div>
-              <p className="mt-3 flex items-baseline gap-2">
-                <span className="text-5xl font-bold leading-none tracking-tight text-teal-800 tabular-nums">{yearsBig(be)}</span>
-                <span className="text-lg font-semibold text-stone-900">{be !== null && halfYears(be) === '1' ? 'year' : 'years'}</span>
-              </p>
-              <p className="mt-2 text-sm leading-snug text-stone-700">
-                {be === null ? `Buying doesn't pull ahead within ${LIMIT} years, ` : 'until buying pulls ahead, '}
-                {KIND_WORDS[kind].if}.
-              </p>
-              <dl className="mt-4 divide-y divide-stone-100 border-y border-stone-100 text-sm">
-                {others.map((k) => (
-                  <div key={k} className="flex justify-between gap-3 py-2">
-                    <dt className="shrink-0 whitespace-nowrap text-stone-600">{KIND_WORDS[k].short}</dt>
-                    <dd className="text-right font-semibold tabular-nums">{r[k].breakEven === null ? 'renting stays ahead' : `${halfYears(r[k].breakEven)} years`}</dd>
-                  </div>
-                ))}
-                <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-stone-600">{bhk}, {inr(r.pricePerSqft * sqft)}</dt>
-                  <dd className="font-semibold tabular-nums">EMI {inrFull(r.emi)}/mo</dd>
-                </div>
-              </dl>
-              <p className="mt-3 text-sm text-stone-700">{flipLine(flipAt?.[r.name], r.appreciationPct, horizonYears)}</p>
-              <button
-                type="button"
-                onClick={() => onOpen(r.name)}
-                className="mt-4 inline-flex min-h-11 items-center justify-center gap-1 self-start rounded-full bg-teal-700 px-5 text-sm font-semibold text-white transition hover:bg-teal-800"
+        <div className="flex touch-pan-y gap-3 sm:px-0.5" style={{ touchAction: 'pan-y pinch-zoom' }}>
+          {rows.map((r, i) => {
+            const gap = roundK(r.gapMonthly)
+            return (
+              <article
+                key={r.name}
+                aria-roledescription="slide"
+                aria-label={`${i + 1} of ${rows.length}: ${r.name}`}
+                className={`flex w-[85%] min-w-0 max-w-[22rem] shrink-0 grow-0 flex-col rounded-2xl border-2 bg-white p-[1.125rem] shadow-[0_1px_3px_rgba(28,25,23,0.08),0_8px_24px_-12px_rgba(28,25,23,0.18)] transition-colors sm:w-[calc((100%-0.75rem)/1.6)] sm:max-w-[26rem] ${
+                  r.name === highlight ? 'border-teal-700' : 'border-transparent'
+                }`}
               >
-                Open {r.name} <Arrow className="h-4 w-4" />
-              </button>
-            </article>
-          )
-        })}
+                <h3 className="text-lg font-semibold text-stone-900">{r.name} <span className="whitespace-nowrap font-normal text-stone-600">· {bhk}</span></h3>
+                <p className="mt-2 text-[0.9375rem] leading-snug text-stone-800">
+                  {gap > 0
+                    ? <>Renting saves you <strong className="font-semibold text-stone-900 tabular-nums">{inrFull(gap)} a month.</strong> </>
+                    : gap < 0
+                    ? <>Owning costs <strong className="font-semibold text-stone-900 tabular-nums">{inrFull(-gap)} a month</strong> less than rent. </>
+                    : null}
+                  Buying breaks even in:
+                </p>
+                <ul className="mt-3 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-2">
+                  {KINDS.map((k) => {
+                    const be = r[k].breakEven
+                    const on = k === kind
+                    return (
+                      <li key={k} className="contents">
+                        <span className={`whitespace-nowrap text-2xl font-bold leading-none tracking-tight tabular-nums ${on ? 'text-teal-800' : 'text-stone-900'}`}>
+                          {years(be).replace(/ years?$/, '')}<span className="ml-1 text-sm font-semibold tracking-normal">{be !== null && halfYears(be) === '1' ? 'year' : 'years'}</span>
+                        </span>
+                        <span className={`text-sm leading-snug ${on ? 'font-semibold text-teal-900' : 'text-stone-700'}`}>{KIND_WORDS[k].row}</span>
+                      </li>
+                    )
+                  })}
+                </ul>
+                <p className="mt-4 border-t border-stone-100 pt-3 text-sm text-stone-700 tabular-nums">
+                  {inr(r.pricePerSqft * sqft)} · EMI {inrFull(r.emi)}/mo
+                </p>
+                <p className="mt-1 text-sm text-stone-700">{flipLine(flipAt?.[r.name], r.appreciationPct)}</p>
+                <button
+                  type="button"
+                  onClick={() => onOpen(r.name)}
+                  className="mt-4 inline-flex min-h-11 items-center justify-center gap-1 self-start rounded-full bg-teal-700 px-5 text-sm font-semibold text-white transition hover:bg-teal-800"
+                >
+                  Open {r.name} <Arrow className="h-4 w-4" />
+                </button>
+              </article>
+            )
+          })}
+        </div>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto]">

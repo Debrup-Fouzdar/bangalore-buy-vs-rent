@@ -259,6 +259,8 @@ export function compareAreas(scenario, simulate, findBreakEven) {
       name: area.name,
       confidence: area.confidence,
       emi,
+      // what renting saves each month at the start (negative: owning costs less)
+      gapMonthly: emi + base.maintenanceMonthly + base.propertyTaxAnnual / 12 - base.rentMonthly,
       pricePerSqft: defaults.pricePerSqft,
       rentMonthly: defaults.rentMonthly,
       appreciationPct: area.appreciationPct,

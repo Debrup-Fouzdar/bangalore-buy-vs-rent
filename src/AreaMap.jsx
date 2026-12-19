@@ -3,7 +3,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 
 // A real map of Bangalore. The wards that make up each of our areas are
-// shaded by how long buying takes to pull ahead; the rest of the city is left
+// shaded by how long buying takes to break even; the rest of the city is left
 // unshaded because we have no estimate for it. Street map underneath from
 // OpenStreetMap, ward boundaries from DataMeet (see scripts/build-map.mjs).
 
@@ -86,7 +86,7 @@ export default function AreaMap({ data, colourFor, labelFor, tipFor, selected, o
       ref={holder}
       className="area-map w-full overflow-hidden rounded-xl"
       role="img"
-      aria-label="Map of Bangalore with areas shaded by years until buying pulls ahead. The table of all areas has the same numbers."
+      aria-label="Map of Bangalore with areas shaded by years until buying breaks even. The table of all areas has the same numbers."
     />
   )
 }

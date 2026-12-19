@@ -42,15 +42,5 @@ textarea {
 @media (min-width: 1024px) {
   .area-map { height: clamp(340px, calc(100vh - 220px), 560px); }
 }
-/* The area deck scrolls sideways; hide its scrollbar (the arrows and the
-   position line do that job) but keep it scrollable. */
-.deck { scrollbar-width: none; }
-.deck::-webkit-scrollbar { display: none; }
-/* on wider screens, fade the right edge while more cards follow, so it reads
-   as a row you can move along */
-@media (min-width: 640px) {
-  .deck-more { mask-image: linear-gradient(to right, #000 calc(100% - 3.5rem), transparent); }
-}
-
 /* fewer one-word last lines in body copy */
 p, li, dd { text-wrap: pretty; }

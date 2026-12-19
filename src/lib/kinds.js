@@ -1,9 +1,15 @@
-// how each money choice reads inside a sentence
+// How each money choice reads. "The difference" is what renting saves you each
+// month against owning (EMI + upkeep + property tax − rent).
+//   if:    a full clause, for sentences that stand alone
+//   row:   after a number on a card ("5 years if you put it in an FD")
+//   short: a row label
+//   label: the money-choice button
 export const KIND_WORDS = {
-  spend: { if: 'if the rent you save gets spent', short: 'If the saving gets spent', label: 'Spent' },
-  fd: { if: 'if you invest the rent you save in an FD', short: 'If you put it in an FD', label: 'In an FD' },
-  equity: { if: 'if you invest the rent you save in equity funds', short: 'In equity funds', label: 'In equity funds' },
+  fd: { if: 'if you put what renting saves you in an FD', row: 'if you put it in an FD', short: 'In an FD', label: 'FD' },
+  spend: { if: 'if you spend what renting saves you', row: 'if you spend it', short: 'Spend it', label: 'Spend it' },
+  equity: { if: 'if you invest what renting saves you in mutual funds', row: 'if you invest it in mutual funds', short: 'Mutual funds', label: 'Mutual funds' },
 }
+// the order the three cases are always listed in
+export const KINDS = ['fd', 'spend', 'equity']
 // the two other cases, shown beside the chosen one
-export const otherKinds = (kind) => ['fd', 'spend', 'equity'].filter((k) => k !== kind)
-
+export const otherKinds = (kind) => KINDS.filter((k) => k !== kind)
