@@ -310,6 +310,7 @@ export default function App() {
             sqft={sqft}
             current={open ? areaName : (deckArea ?? deckRows[0].name)}
             flipAt={flipAt}
+            highlight={open ? areaName : null}
             horizonYears={adv.horizonYears}
             onCentre={onCentre}
             onOpen={(name) => openArea(name)}

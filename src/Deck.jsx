@@ -39,7 +39,7 @@ const yearsBig = (be) => (be === null ? `${LIMIT}+` : halfYears(be))
 // One answer card per area, fastest first. Native scroll-snap does the
 // swiping; the arrow buttons and the area picker do the same for a mouse or
 // keyboard.
-export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen, onMap, onQuote, mapOpen, flipAt, horizonYears }) {
+export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen, onMap, onQuote, mapOpen, flipAt, horizonYears, highlight }) {
   const track = useRef(null)
   const cards = useRef({})
   const fromScroll = useRef(null) // the area the user scrolled to, so we don't scroll back at them
@@ -110,13 +110,28 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
 
   return (
     <section aria-labelledby="deck-title" className="mt-6">
-      <h2 id="deck-title" className="sr-only">Every area, fastest break-even first</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="deck-title" className="text-base font-semibold text-stone-900">
+          Every area, fastest first
+          <span className="ml-2 font-normal text-stone-700 tabular-nums" aria-hidden="true">{index + 1} of {rows.length}</span>
+        </h2>
+        <div className="flex shrink-0 gap-2">
+          <button type="button" onClick={() => go(-1)} disabled={index === 0} aria-label="Previous area"
+            className="grid h-11 w-11 place-items-center rounded-full border border-stone-300 bg-white text-stone-800 transition hover:bg-stone-50 disabled:opacity-40">
+            <Arrow dir="left" />
+          </button>
+          <button type="button" onClick={() => go(1)} disabled={index === rows.length - 1} aria-label="Next area"
+            className="grid h-11 w-11 place-items-center rounded-full border border-teal-700 bg-teal-700 text-white transition hover:bg-teal-800 disabled:opacity-40">
+            <Arrow />
+          </button>
+        </div>
+      </div>
       <div
         ref={track}
         role="region"
         aria-roledescription="carousel"
         aria-label={`Areas, fastest first. Showing ${index + 1} of ${rows.length}.`}
-        className="deck -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-[7.5%] pb-3 pt-1 sm:mx-0 sm:scroll-px-0 sm:px-0"
+        className={`deck -mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-[7.5%] pb-3 pt-1 sm:mx-0 sm:px-0.5 ${index < rows.length - 1 ? 'deck-more' : ''}`}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') { e.preventDefault(); go(1) }
           if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) }
@@ -131,8 +146,8 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
               ref={(el) => { cards.current[r.name] = el }}
               aria-roledescription="slide"
               aria-label={`${i + 1} of ${rows.length}: ${r.name}`}
-              className={`flex w-[85%] max-w-[22rem] shrink-0 snap-center flex-col sm:snap-start rounded-2xl bg-white p-5 shadow-[0_1px_3px_rgba(28,25,23,0.08),0_8px_24px_-12px_rgba(28,25,23,0.18)] transition sm:w-[20rem] ${
-                r.name === current ? 'ring-2 ring-teal-700' : ''
+              className={`flex w-[85%] max-w-[22rem] shrink-0 snap-center flex-col rounded-2xl border-2 bg-white p-[1.125rem] sm:snap-start shadow-[0_1px_3px_rgba(28,25,23,0.08),0_8px_24px_-12px_rgba(28,25,23,0.18)] transition sm:w-[calc((100%-1.5rem)/2.25)] sm:max-w-none ${
+                r.name === highlight ? 'border-teal-700' : 'border-transparent'
               }`}
             >
               <div className="flex items-baseline justify-between gap-2">
@@ -172,20 +187,6 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
             </article>
           )
         })}
-      </div>
-
-      <div className="mt-2 flex items-center justify-between gap-3">
-        <button type="button" onClick={() => go(-1)} disabled={index === 0} aria-label="Previous area"
-          className="grid h-11 w-11 place-items-center rounded-full border border-stone-300 bg-white text-stone-800 disabled:opacity-40">
-          <Arrow dir="left" />
-        </button>
-        <p className="text-center text-sm text-stone-700 tabular-nums" aria-hidden="true">
-          {index + 1} of {rows.length} · fastest first
-        </p>
-        <button type="button" onClick={() => go(1)} disabled={index === rows.length - 1} aria-label="Next area"
-          className="grid h-11 w-11 place-items-center rounded-full border border-stone-300 bg-white text-stone-800 disabled:opacity-40">
-          <Arrow />
-        </button>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto]">
