@@ -1,83 +1,80 @@
-# Buy vs Rent — Bangalore
+# Buy vs Rent Bangalore
 
-The actual math on whether to buy or rent a home in Bangalore, by area. No broker, no agenda.
+**How many years until buying a flat beats renting it, area by area across Bangalore.** No broker, no agenda.
 
-Most buy-vs-rent calculators hardcode a single appreciation number and ignore tax, transaction costs, and the risk of a bad year to sell. This one tries to be honest about the messy parts — and tells you exactly what it still leaves out.
+**→ [buyvsrent.coderkuttappan.com](https://buyvsrent.coderkuttappan.com)**
 
-> **Beta.** Every price, rent and appreciation figure is a researched estimate, not a quote. It shows you the *shape* of the trade-off — not a verdict to act on. Get real numbers for your own flat before deciding.
+![The home page: the city answer, a deck of area cards and the map](docs/screenshots/home.png)
 
-## What it does
+Most buy-vs-rent calculators assume one growth rate and ignore tax, transaction costs and what you do with the money you save by renting. This one models them, shows how sure it is about each area, and says plainly what it leaves out.
 
-- **20 Bangalore areas** with researched June 2026 price, rent and appreciation defaults — each with a confidence rating and an explanation of where the number comes from.
-- **Month-by-month net-worth simulation:** buying (with leverage) vs renting and investing the difference — not a naive EMI-vs-rent comparison.
-- **Invest-discipline slider:** models the truth that the renter only wins if they actually invest the gap (an EMI is forced savings; most people don't invest the difference).
-- **True break-even** (window-independent) with the calendar year it lands in.
-- **Tipping-point insights:** the appreciation rate above which buying wins, and the investment return above which renting wins.
-- **Costs modelled:** stamp duty, registration, GST on under-construction, interiors, and maintenance and property tax that rise each year.
-- **Tax applied to both sides:** under the old regime the buyer gets the Section 24b interest deduction and the renter gets the HRA exemption; under the new regime (the default) neither does. FD interest is taxed at slab for whoever is saving.
-- **Shareable links:** the address bar always holds a link to exactly the scenario on screen. It lives in the URL fragment, which browsers never send to a server.
-- **Where the spare money goes:** fixed deposit, equity funds, or not saved at all, side by side. With equity, the tool shows the yearly return below which buying still breaks even. Break-even is reported only within 25 years.
-- **Exit taxes:** net worth is compared after cashing out — the home-sale gain and equity-fund gains are each taxed, with an option for reinvesting in another home.
-- **FD and equity side by side:** the verdict card shows the answer for both, because where the spare money goes often decides it.
-- **A map of the city:** the wards that make up each area are shaded by how long buying takes to break even, on your own settings, with a list view beside it.
-- **Price tiers:** lower end, typical and premium within each area, with rent moving to match.
-- **"What this leaves out":** the calculator names its own remaining blind spots (illiquidity, floating rates, volatility) on purpose.
+> **Beta.** Every price, rent and growth figure is a researched estimate, not a quote. It shows the shape of the trade-off, not a verdict. Get real numbers for your own flat before deciding.
 
-## Methodology, in short
+## How to use it
 
-Net-worth comparison with bidirectional difference-investing: whoever spends less each month invests the gap; net worth is compared at any horizon. Prices come from listing aggregators (which run above registry values). Rents are matched to the same segment the price describes.
+**1. Read the city answer.** The page opens with how long buying takes to break even in most of Bangalore, in three cases. Renting usually costs less each month than owning, and what you do with that difference decides the answer:
 
-**Appreciation is shown as a range.** The low end is official: the [RBI House Price Index](https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=63436), built from registered sale values, puts Bangalore at 6.8% a year over the ten years to Q1 2026-27. The high end comes from ~10 years of listing-site trends, trimmed for launch-mix distortion, averaging 7.8% across the 20 areas. Registered values tend to understate real prices and asking prices overstate them, so the truth is likely between; the calculator starts at the official end and tells you when the verdict flips inside the range. RBI publishes nothing below city level, so the spread between areas still rests on listings. The index data and the calculation live in [`src/data/hpi.js`](./src/data/hpi.js). Full provenance in [`data-research-2026-06.md`](./data-research-2026-06.md).
+| If the difference… | Buying breaks even… |
+|---|---|
+| goes into an FD | after several years (the fair default) |
+| gets spent | quickly, because an EMI forces you to save and rent doesn't |
+| goes into mutual funds | usually not within 25 years: renting wins |
 
-All India-specific policy (costs, tax, norms) lives in [`src/markets/india.js`](./src/markets/india.js) — the engine reads from it, so a future market is a config swap, not a rewrite.
+**2. Find your area.** Pick 1, 2 or 3 BHK, then swipe through the area cards (fastest break-even first), search for an area by name, or tap it on the map. Teal areas are where buying wins sooner; indigo, where renting wins for longer.
 
-## Run locally
+**3. Open it and make it yours.** An area's page shows its answer, its price, EMI and cash needed upfront, and how the answer moves over time.
 
-```bash
-npm install
-npm run dev      # http://localhost:5173
-npm run build    # production build to dist/
-npm test         # engine and share-link tests (Node's built-in runner, no extra installs)
-```
+<img src="docs/screenshots/area.png" alt="An area's page: the answer, the three cases, net worth over time and the settings" width="100%">
 
-Tests run before every deploy; a failing test stops the site from updating.
+- **Edit numbers:** put in a real quote's price and rent, change the down payment or flat size.
+- **What would change this?** Switch between FD, spending and mutual funds, and test faster or slower price growth. The page tells you the growth rate at which the answer flips.
+- **Decided to buy?** Compare the area with its three nearest neighbours.
+- **Share this answer** sends a link to exactly what's on screen.
 
-## Stack
+**4. Got a real quote? Add it.** Quotes are shared anonymously into an open dataset that helps the next person see what flats really cost.
 
-React + Vite + Tailwind v4 + Recharts, with Leaflet for the map. The calculator runs entirely in your browser. There are no cookies and no third-party trackers. The site keeps an anonymous daily tally of page views, shares and quotes sent (a number per day, nothing per visitor), and skips even that if your browser sends Do Not Track.
+<img src="docs/screenshots/phone.png" alt="The page on a phone" width="300">
 
-The map's street background is loaded from OpenStreetMap's servers, which see your IP address as any website you visit does. Ward boundaries are from the [DataMeet India community](https://github.com/datameet/Municipal_Spatial_Data) (CC BY 4.0), prepared by [`scripts/build-map.mjs`](./scripts/build-map.mjs). Our 20 areas have no official borders, so which wards count as which area is our own grouping.
+## What it counts
 
-## Shared quotes and the open dataset
+- Down payment, stamp duty, registration, GST on under-construction flats, interiors
+- EMI, maintenance and property tax, rising every year; rent rising every year
+- The security deposit's lost returns
+- Tax on both sides: home-loan interest deduction and HRA under the old regime, FD interest at your slab, capital-gains tax when either side cashes out
+- 63 areas covering every ward of the city map, each with a confidence label
 
-Someone with a real quote can choose to add it to an open dataset. Only this is sent, and only when they press the button: area, flat size, price and/or rent, price tier, an optional project name, and the month. Salary, tax, down payment and loan details are never sent, and IP addresses are not stored.
+**Not counted:** schools, commute, the flat itself, renting the flat out, floating interest rates, price swings, and how long a flat takes to sell. Full detail in **[docs/methodology.md](docs/methodology.md)**.
 
-- An area's median appears on the site once it has five quotes.
-- Unusual quotes are held for a person to check before they are published.
-- The dataset is downloadable as CSV from the API (`/quotes.csv`); a project is named only once three people have quoted it.
-- The API is a small Cloudflare Worker with a D1 database, in [`worker/`](./worker).
-- Project names for the picker come from OpenStreetMap (© OpenStreetMap contributors, ODbL), built by [`scripts/fetch-projects.mjs`](./scripts/fetch-projects.mjs).
+## Where the numbers come from
+
+- **City price growth:** the RBI House Price Index, built from registered sale values. Only the city average is official; differences between areas come from listing trends.
+- **Area prices and rents:** research from public listings and market reports (which run above registered values), cross-checked against registry data where it's published.
+- **Shared quotes:** real quotes from visitors. An area's median appears once it has five.
+- **Map:** ward boundaries from DataMeet, street map from OpenStreetMap.
 
 ## Use it from Claude or ChatGPT
 
-- **MCP server** (`mcp/`): a read-only Cloudflare Worker that gives AI assistants four tools: `list_areas`, `get_area`, `calculate` and `methodology`. It runs the same data and arithmetic as the site, stores nothing and needs no login. Deploy with `npx wrangler deploy` from `mcp/`, then add `https://<worker>/mcp` as a custom connector in Claude (Customize → Connectors) or ChatGPT.
-- **Skill** (`skill/buy-vs-rent-bangalore/`): instructions in the Agent Skills format, which Claude and ChatGPT both read, on how to explain the answers honestly. Zip the folder and upload it as a skill; it uses the connector above for every number.
+- **[MCP server](mcp/)**: four read-only tools (`list_areas`, `get_area`, `calculate`, `methodology`) that run the same data and arithmetic as the site. Add its `/mcp` address as a custom connector in Claude or ChatGPT.
+- **[Skill](skill/buy-vs-rent-bangalore/)**: instructions, in the Agent Skills format both assistants read, for explaining the answers honestly.
 
-## Keeping the data fresh
+## Privacy
 
-- **RBI index:** download the House Price Index spreadsheet from RBI's data portal and run `python3 scripts/update_hpi.py <file>`, then `npm test`.
-- **Reminders:** a scheduled job ([`.github/workflows/reminders.yml`](./.github/workflows/reminders.yml)) opens a GitHub issue when a new RBI quarter should be out, or when shared quotes are waiting for review.
-- **Reviewing held quotes:** from `worker/`, `npm run review` lists them; `approve`, `approve-unnamed` and `reject` act on them.
-- **On the site:** the header shows the date of the area estimates and the latest index quarter, and flags it when newer official data is out.
+The calculator runs in your browser. No cookies and no trackers. The site keeps an anonymous daily count of page views, shares and quotes sent (a number per day, nothing per visitor), and skips even that if your browser sends Do Not Track. A shared quote sends only area, flat size, price and/or rent, price tier, an optional project name and the month; never salary, tax or loan details, and IP addresses aren't stored. The street map loads from OpenStreetMap's servers, which see your IP address as any site does.
+
+## Contributing
+
+Running it locally, the project layout, data refreshes and the ground rules are in **[CONTRIBUTING.md](CONTRIBUTING.md)**. AI coding agents: see [AGENTS.md](AGENTS.md).
 
 ## Licence
 
-- **Code:** [MIT](./LICENSE). Use it, fork it, adapt it for your own city.
-- **Shared quotes** (the CSV at `/quotes.csv` on the quotes service): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Reuse them freely, with credit to "Buy vs Rent Bangalore by Coder Kuttappan".
-- **Project and building names** (`public/projects.json`) come from [OpenStreetMap](https://www.openstreetmap.org/copyright) and stay under the [ODbL](https://opendatacommons.org/licenses/odbl/): credit OpenStreetMap contributors, and share anything built from that list under the same licence.
-- **Ward boundaries** come from [DataMeet](https://github.com/datameet/Municipal_Spatial_Data), CC BY 4.0.
-- **Area estimates** (prices, rents and growth in `src/data/areas.js`) are research estimates. The MIT licence covers the code around them, not these figures; they are not offered for reuse as a dataset.
+- **Code:** [MIT](LICENSE). Use it, fork it, adapt it for your own city.
+- **Shared quotes** (`/quotes.csv` on the quotes service): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Reuse them freely, crediting "Buy vs Rent Bangalore by Coder Kuttappan".
+- **Project and building names** (`public/projects.json`): from [OpenStreetMap](https://www.openstreetmap.org/copyright), under the [ODbL](https://opendatacommons.org/licenses/odbl/). Credit OpenStreetMap contributors and share anything built from the list under the same licence.
+- **Ward boundaries:** [DataMeet](https://github.com/datameet/Municipal_Spatial_Data), CC BY 4.0.
+- **Area estimates** (prices, rents and growth in `src/data/areas.js`): research estimates. The MIT licence covers the code around them, not these figures, which aren't offered for reuse as a dataset.
 
 ## Disclaimer
 
-This is arithmetic, not financial advice. Do not make a purchase decision solely based on this tool.
+Arithmetic, not financial advice. Don't make a purchase decision on this tool alone.
+
+Built by [Coder Kuttappan](https://coderkuttappan.com).

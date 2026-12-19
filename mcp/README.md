@@ -1,0 +1,29 @@
+# Buy vs Rent Bangalore: MCP server
+
+Lets Claude, ChatGPT and other AI assistants answer buy-vs-rent questions from the same data and arithmetic as [the site](https://buyvsrent.coderkuttappan.com). Read-only: nothing is stored, no login, no visitor data.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `list_areas` | Every area with its typical price, rent, EMI and break-even years in all three cases |
+| `get_area` | One area in detail, with its three nearest areas |
+| `calculate` | Break-even and 10-year net worth for your own price, rent, down payment, loan rate or growth view |
+| `methodology` | Assumptions, sources and caveats |
+
+## Connect
+
+- **Claude:** Customize → Connectors → Add custom connector, and paste the server's `/mcp` address.
+- **ChatGPT:** add it as a custom app (MCP server) from the apps settings; read-only connectors work on Plus and Pro.
+- **Claude Code:** `claude mcp add --transport http buy-vs-rent <address>/mcp`
+
+## Run and deploy
+
+```bash
+npm install
+npm run dev                            # http://localhost:8787/mcp
+npx @modelcontextprotocol/inspector    # connect to the URL above, then list tools
+npx wrangler deploy
+```
+
+Built on the official MCP TypeScript SDK (`@modelcontextprotocol/server`), served statelessly over streamable HTTP from a Cloudflare Worker with no bindings or secrets.

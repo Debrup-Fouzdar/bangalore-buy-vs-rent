@@ -662,7 +662,11 @@ export default function App() {
         <a href="https://coderkuttappan.com" className="font-semibold text-stone-900 underline decoration-stone-400 underline-offset-2 hover:decoration-stone-900">Coder Kuttappan</a>
         ; the{' '}
         <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-stone-900 underline decoration-stone-400 underline-offset-2 hover:decoration-stone-900">code</a>
-        {' '}and the quotes dataset are open.
+        {' '}is open source (
+        <a href={`${REPO_URL}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer" className="underline decoration-stone-400 underline-offset-2 hover:decoration-stone-900">MIT</a>
+        ) and shared quotes are open data (
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline decoration-stone-400 underline-offset-2 hover:decoration-stone-900">CC BY 4.0</a>
+        ).
       </footer>
 
       {open && !answerVisible && (
