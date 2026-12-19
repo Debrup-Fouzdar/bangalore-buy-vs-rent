@@ -6,12 +6,12 @@ import { Arrow, Select } from './ui'
 import { KIND_WORDS, KINDS } from './lib/kinds'
 
 // does the answer survive slower price growth? One line per card.
-function flipLine(t, assumed) {
+function flipLine(t, assumed, horizon) {
   if (t === undefined) return null
-  if (t === null) return 'Renting stays ahead even with fast price growth.'
-  if (t <= 0) return "Holds even if prices don't grow at all."
-  if (assumed >= t) return `Holds unless prices grow under ${t.toFixed(1)}% a year.`
-  return `Close call: buying needs prices to grow over ${t.toFixed(1)}% a year.`
+  if (t === null) return `Over ${horizon} years, renting stays ahead even with fast price growth.`
+  if (t <= 0) return `Over ${horizon} years, holds even if prices don't grow at all.`
+  if (assumed >= t) return `Over ${horizon} years, holds unless prices grow under ${t.toFixed(1)}% a year.`
+  return `Close call: over ${horizon} years, buying needs prices to grow over ${t.toFixed(1)}% a year.`
 }
 
 const years = (be) => (be === null ? `${LIMIT}+ years` : halfYears(be) === '1' ? '1 year' : `${halfYears(be)} years`)
@@ -32,12 +32,12 @@ const OPTIONS = {
 
 // One answer card per area, fastest first. Swipe on touch; the arrow buttons,
 // arrow keys and the area picker do the same for a mouse or keyboard.
-export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen, onMap, onQuote, mapOpen, flipAt, highlight }) {
+export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen, onMap, onQuote, mapOpen, flipAt, horizonYears, highlight }) {
   const at = (name) => Math.max(0, rows.findIndex((r) => r.name === name))
   const [startIndex] = useState(() => at(current))
   const [viewport, embla] = useEmblaCarousel({ ...OPTIONS, startIndex })
   const order = rows.map((r) => r.name).join('|')
-  const index = at(current) // the page's current area is the card on show
+  const [index, setIndex] = useState(startIndex) // the card on show, set only from Embla's events
   const latest = useRef({ rows, current, onCentre })
   useLayoutEffect(() => { latest.current = { rows, current, onCentre } })
 
@@ -46,11 +46,14 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
     if (!embla) return
     const onSelect = () => {
       const i = embla.selectedScrollSnap()
+      setIndex(i)
       const { rows: list, current: cur, onCentre: centre } = latest.current
       if (list[i] && list[i].name !== cur) centre(list[i].name)
     }
+    const onInit = () => setIndex(embla.selectedScrollSnap())
     embla.on('select', onSelect)
-    return () => { embla.off('select', onSelect) }
+    embla.on('reInit', onInit)
+    return () => { embla.off('select', onSelect); embla.off('reInit', onInit) }
   }, [embla])
 
   // Embla snaps a short flick back to the card it started on. A deliberate
@@ -58,26 +61,32 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
   useEffect(() => {
     if (!embla) return
     const root = embla.rootNode()
+    // A vertical page scroll that starts on a card ends in pointercancel (the
+    // browser takes over the touch): never page the deck for that.
     let x0 = null
+    let y0 = 0
     let from = 0
-    const down = (e) => { x0 = e.clientX; from = embla.selectedScrollSnap() }
+    const down = (e) => { x0 = e.clientX; y0 = e.clientY; from = embla.selectedScrollSnap() }
+    const cancel = () => { x0 = null }
     const up = (e) => {
       if (x0 === null) return
       const dx = e.clientX - x0
+      const dy = e.clientY - y0
       x0 = null
+      if (Math.abs(dx) < 30 || Math.abs(dx) <= Math.abs(dy)) return
       setTimeout(() => {
-        if (embla.selectedScrollSnap() !== from || Math.abs(dx) < 30) return
+        if (embla.selectedScrollSnap() !== from) return
         if (dx < 0) embla.scrollNext()
         else embla.scrollPrev()
       }, 0)
     }
     root.addEventListener('pointerdown', down)
     root.addEventListener('pointerup', up)
-    root.addEventListener('pointercancel', up)
+    root.addEventListener('pointercancel', cancel)
     return () => {
       root.removeEventListener('pointerdown', down)
       root.removeEventListener('pointerup', up)
-      root.removeEventListener('pointercancel', up)
+      root.removeEventListener('pointercancel', cancel)
     }
   }, [embla])
 
@@ -168,7 +177,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
                 <p className="mt-4 border-t border-stone-100 pt-3 text-sm text-stone-700 tabular-nums">
                   {inr(r.pricePerSqft * sqft)} · EMI {inrFull(r.emi)}/mo
                 </p>
-                <p className="mt-1 text-sm text-stone-700">{flipLine(flipAt?.[r.name], r.appreciationPct)}</p>
+                <p className="mt-1 text-sm text-stone-700">{flipLine(flipAt?.[r.name], r.appreciationPct, horizonYears)}</p>
                 <button
                   type="button"
                   onClick={() => onOpen(r.name)}
