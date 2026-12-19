@@ -14,6 +14,7 @@ import { KIND_WORDS, KINDS, rowWords } from './lib/kinds'
 import MapPanel from './MapPanel'
 import NetWorth from './NetWorth'
 import Explore from './Explore'
+import Nearby from './Nearby'
 import { CostsFields, LoanFields, InvestTaxFields } from './Assumptions'
 import ShareQuote from './ShareQuote'
 import ProjectPicker from './ProjectPicker'
@@ -637,6 +638,7 @@ export default function App() {
               </div>
             </div>
           </div>
+          <Nearby rows={compareRows} areaName={areaName} kind={kind} sqft={sqft} onPick={(name) => openArea(name)} />
         </section>
       )}
 
