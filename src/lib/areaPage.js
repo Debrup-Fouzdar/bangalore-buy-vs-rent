@@ -37,7 +37,8 @@ export function renderAreaPage({ area, row, others, limit, asOf, city }) {
   const name = area.name
   const slug = areaSlug(name)
   const url = `${SITE}/a/${slug}/`
-  const calc = `/${fragmentFor(name)}`
+  // ?ref=area-page tells the visit tally this came from an area page, not a shared link
+  const calc = `/?ref=area-page${fragmentFor(name)}`
   const a = areaAnswers(row, limit)
   const title = `Buy vs rent in ${name}, Bangalore: ${a.fd} (${asOf})`
   const description = `Typical 2 BHK in ${name}, with the rent you save in a fixed deposit: ${a.fd}. If the saving gets spent: ${a.spend}. In equity funds: ${a.equity}. Put in your own price and rent to see your answer.`
