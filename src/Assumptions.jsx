@@ -48,7 +48,7 @@ export function CostsFields({ adv, setAdv, price, sqft, rentMonthly, securityDep
           label="Property type"
           value={adv.propertyType}
           onChange={(v) => setAdv({ ...adv, propertyType: v })}
-          options={[{ value: 'ready', label: 'Ready or resale' }, { value: 'under-construction', label: 'Under construction' }]}
+          options={[{ value: 'ready', label: 'Ready or resale' }, { value: 'under-construction', label: 'Being built' }]}
         />
       </Field>
 

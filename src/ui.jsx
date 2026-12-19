@@ -124,7 +124,7 @@ export function Segmented({ value, onChange, options, label, size = 'md' }) {
             role="radio"
             aria-checked={on}
             onClick={() => onChange(o.value)}
-            className={`min-h-11 flex-1 rounded-lg px-3 text-sm transition ${size === 'sm' ? 'py-1.5' : 'py-2'} ${
+            className={`min-h-11 flex-1 whitespace-nowrap rounded-lg px-2.5 text-sm transition ${size === 'sm' ? 'py-1.5' : 'py-2'} ${
               on ? 'bg-white font-semibold text-stone-900 shadow-sm' : 'text-stone-700 hover:bg-white/60'
             }`}
           >

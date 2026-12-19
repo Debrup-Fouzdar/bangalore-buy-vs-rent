@@ -69,7 +69,8 @@ export default function App() {
   const [project, setProject] = useState(null)
   const [quoteStats, setQuoteStats] = useState(null)
   const [mapOpen, setMapOpen] = useState(false)
-  const [door, setDoor] = useState(null) // 'flat' | 'what' | null
+  const [flatOpen, setFlatOpen] = useState(false)
+  const [whatOpen, setWhatOpen] = useState(false)
   const [panel, setPanel] = useState(null) // level 3 panel for the open area
   const [explore, setExplore] = useState(null) // level 3 panel at the page end
   const [showApprNote, setShowApprNote] = useState(false)
@@ -140,7 +141,7 @@ export default function App() {
     setDeckArea(name)
     setOpen(true)
     setMapOpen(false)
-    if (quote) { setDoor('flat'); setFocusPrice(true) }
+    if (quote) { setFlatOpen(true); setFocusPrice(true) }
     requestAnimationFrame(() => {
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
       areaRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
@@ -149,15 +150,14 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (focusPrice && door === 'flat' && priceInput.current) {
+    if (focusPrice && flatOpen && priceInput.current) {
       priceInput.current.focus({ preventScroll: true })
       setFocusPrice(false)
     }
-  }, [focusPrice, door])
+  }, [focusPrice, flatOpen])
 
   function closeArea() {
     setOpen(false)
-    setDoor(null)
     requestAnimationFrame(() => document.getElementById('top')?.scrollIntoView({ block: 'start' }))
   }
 
@@ -383,14 +383,14 @@ export default function App() {
                 <Disclosure
                   title="Change the numbers"
                   summary="Size, price, rent and down payment, or a real quote"
-                  open={door === 'flat'}
-                  onToggle={() => setDoor(door === 'flat' ? null : 'flat')}
+                  open={flatOpen}
+                  onToggle={() => setFlatOpen(!flatOpen)}
                   headingLevel={3}
                 >
                   <div className="space-y-5">
                     <Field as="fieldset" label="Size">
                       <div className="flex flex-wrap items-center gap-2">
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-[13rem] flex-1">
                           <Segmented label="Flat size" value={bhk} onChange={pickBhk} options={BHK_PRESETS.map((b) => ({ value: b.label, label: b.label }))} />
                         </div>
                         <div className="w-32">
@@ -413,7 +413,7 @@ export default function App() {
                           label="Price tier"
                           value={TIERS.find(([t]) => area.pricePerSqft[t] === pricePerSqft)?.[0] ?? null}
                           onChange={pickTier}
-                          options={TIERS.map(([t, l]) => ({ value: t, label: `${l} ${inr(area.pricePerSqft[t])}` }))}
+                          options={TIERS.map(([t, l]) => ({ value: t, label: <><span className="block">{l}</span><span className="block tabular-nums">{inr(area.pricePerSqft[t])}</span></> }))}
                         />
                       </div>
                       <p className="mt-2 text-sm text-stone-800">Flat price: <strong className="tabular-nums">{inr(price)}</strong> <span className="text-stone-600">({inrFull(price)})</span></p>
@@ -472,8 +472,8 @@ export default function App() {
                 <Disclosure
                   title="What would change this?"
                   summary="Where the rent you save goes, and how fast prices grow"
-                  open={door === 'what'}
-                  onToggle={() => setDoor(door === 'what' ? null : 'what')}
+                  open={whatOpen}
+                  onToggle={() => setWhatOpen(!whatOpen)}
                   headingLevel={3}
                 >
                   <div className="space-y-6">
@@ -484,8 +484,8 @@ export default function App() {
                         onChange={pickInvest}
                         options={[
                           { value: 'spend', label: 'Spent' },
-                          { value: 'fd', label: `In an FD (${FD_RETURN}%)` },
-                          { value: 'equity', label: `In equity funds (${EQUITY_RETURN}%)` },
+                          { value: 'fd', label: `FD ${FD_RETURN}%` },
+                          { value: 'equity', label: `Equity ${EQUITY_RETURN}%` },
                         ]}
                       />
                       <dl className="mt-3 divide-y divide-stone-100 rounded-xl border border-stone-200 text-sm">
@@ -526,8 +526,8 @@ export default function App() {
                         value={adv.appreciationPct === area.appreciationPct ? 'low' : adv.appreciationPct === area.appreciationListingPct ? 'high' : null}
                         onChange={(v) => setAdv({ ...adv, appreciationPct: v === 'low' ? area.appreciationPct : area.appreciationListingPct })}
                         options={[
-                          { value: 'low', label: `Official rate ${area.appreciationPct}%` },
-                          { value: 'high', label: `Asking-price trend ${area.appreciationListingPct}%` },
+                          { value: 'low', label: `Official ${area.appreciationPct}%` },
+                          { value: 'high', label: `Asking prices ${area.appreciationListingPct}%` },
                         ]}
                       />
                       <div className="mt-2 w-40">
