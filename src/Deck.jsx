@@ -5,7 +5,7 @@ import { Arrow, Select } from './ui'
 import { KIND_WORDS, otherKinds } from './lib/kinds'
 
 // the scroll position that shows card c: centred on a phone, left-aligned on
-// a wider screen (matching the snap points)
+// a wider screen
 function anchor(track, c) {
   const first = track.firstElementChild
   if (window.matchMedia?.('(min-width: 640px)').matches) return c.offsetLeft - (first?.offsetLeft ?? 0)
@@ -36,7 +36,7 @@ function glide(moving, el, target, smooth) {
 
 const yearsBig = (be) => (be === null ? `${LIMIT}+` : halfYears(be))
 
-// One answer card per area, fastest first. Native scroll-snap does the
+// One answer card per area, fastest first. A swipe or trackpad scroll does the
 // swiping; the arrow buttons and the area picker do the same for a mouse or
 // keyboard.
 export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen, onMap, onQuote, mapOpen, flipAt, horizonYears, highlight }) {
@@ -48,32 +48,68 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
   const [index, setIndex] = useState(() => Math.max(0, rows.findIndex((r) => r.name === current)))
   const others = otherKinds(kind)
 
-  // keep the card under the user's thumb in step with what the page knows
+  // A swipe pages one card in the direction you moved, even a short one; a
+  // long fling can carry further. Nothing ever snaps back against the swipe.
   useEffect(() => {
     const el = track.current
     if (!el) return
-    let frame = 0
+    let from = null // the card the gesture started on
+    let touching = false
+    let timer = 0
+    const nearest = () => {
+      let best = 0
+      let bestDist = Infinity
+      rows.forEach((r, i) => {
+        const c = cards.current[r.name]
+        if (!c) return
+        const d = Math.abs(anchor(el, c) - el.scrollLeft)
+        if (d < bestDist) { bestDist = d; best = i }
+      })
+      return best
+    }
+    const settle = () => {
+      if (moving.current || touching || from === null) return
+      const start = from
+      from = null
+      const startCard = cards.current[rows[start].name]
+      const moved = el.scrollLeft - anchor(el, startCard)
+      let to = start
+      if (Math.abs(moved) > 16) {
+        const near = nearest()
+        to = moved > 0 ? Math.max(near, start + 1) : Math.min(near, start - 1)
+        to = Math.min(Math.max(to, 0), rows.length - 1)
+      }
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      glide(moving, el, anchor(el, cards.current[rows[to].name]), !reduce)
+      setIndex(to)
+      if (rows[to].name !== current) {
+        fromScroll.current = rows[to].name
+        onCentre(rows[to].name)
+      }
+    }
+    const later = (ms) => { clearTimeout(timer); timer = setTimeout(settle, ms) }
     const onScroll = () => {
       if (moving.current) return // a scroll we started; it passes other cards on the way
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        let best = 0
-        let bestDist = Infinity
-        rows.forEach((r, i) => {
-          const c = cards.current[r.name]
-          if (!c) return
-          const d = Math.abs(anchor(el, c) - el.scrollLeft)
-          if (d < bestDist) { bestDist = d; best = i }
-        })
-        setIndex(best)
-        if (rows[best] && rows[best].name !== current) {
-          fromScroll.current = rows[best].name
-          onCentre(rows[best].name)
-        }
-      })
+      if (from === null) from = Math.max(0, rows.findIndex((r) => r.name === current))
+      setIndex(nearest())
+      later(160)
     }
+    const onTouchStart = () => { touching = true; clearTimeout(timer) }
+    const onTouchEnd = () => { touching = false; later(160) }
+    const onScrollEnd = () => { clearTimeout(timer); settle() }
     el.addEventListener('scroll', onScroll, { passive: true })
-    return () => { el.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame) }
+    el.addEventListener('touchstart', onTouchStart, { passive: true })
+    el.addEventListener('touchend', onTouchEnd, { passive: true })
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true })
+    el.addEventListener('scrollend', onScrollEnd)
+    return () => {
+      clearTimeout(timer)
+      el.removeEventListener('scroll', onScroll)
+      el.removeEventListener('touchstart', onTouchStart)
+      el.removeEventListener('touchend', onTouchEnd)
+      el.removeEventListener('touchcancel', onTouchEnd)
+      el.removeEventListener('scrollend', onScrollEnd)
+    }
   }, [rows, current, onCentre])
 
   // when the area changes from outside (map, picker, link), bring its card in
@@ -90,7 +126,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
     if (Math.abs(el.scrollLeft - target) > 4) glide(moving, el, target, smooth)
   }, [current, rows])
 
-  // a resize moves the snap points; put the current card back in place
+  // a resize moves the cards; put the current card back in place
   useEffect(() => {
     const el = track.current
     if (!el || typeof ResizeObserver === 'undefined') return
@@ -131,7 +167,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
         role="region"
         aria-roledescription="carousel"
         aria-label={`Areas, fastest first. Showing ${index + 1} of ${rows.length}.`}
-        className={`deck -mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-[7.5%] pb-3 pt-1 sm:mx-0 sm:px-0.5 ${index < rows.length - 1 ? 'deck-more' : ''}`}
+        className={`deck -mx-4 mt-3 flex gap-3 overflow-x-auto overscroll-x-contain px-[7.5%] pb-3 pt-1 sm:mx-0 sm:px-0.5 ${index < rows.length - 1 ? 'deck-more' : ''}`}
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') { e.preventDefault(); go(1) }
           if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) }
@@ -145,7 +181,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
               ref={(el) => { cards.current[r.name] = el }}
               aria-roledescription="slide"
               aria-label={`${i + 1} of ${rows.length}: ${r.name}`}
-              className={`flex w-[85%] max-w-[22rem] shrink-0 snap-center flex-col rounded-2xl border-2 bg-white p-[1.125rem] sm:snap-start shadow-[0_1px_3px_rgba(28,25,23,0.08),0_8px_24px_-12px_rgba(28,25,23,0.18)] transition sm:w-[calc((100%-1.5rem)/2.25)] sm:max-w-none ${
+              className={`flex w-[85%] max-w-[22rem] shrink-0 flex-col rounded-2xl border-2 bg-white p-[1.125rem] shadow-[0_1px_3px_rgba(28,25,23,0.08),0_8px_24px_-12px_rgba(28,25,23,0.18)] transition sm:w-[calc((100%-1.5rem)/2.25)] sm:max-w-none ${
                 r.name === highlight ? 'border-teal-700' : 'border-transparent'
               }`}
             >
