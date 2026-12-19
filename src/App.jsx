@@ -18,7 +18,9 @@ import Nearby from './Nearby'
 import { CostsFields, LoanFields, InvestTaxFields } from './Assumptions'
 import ShareQuote from './ShareQuote'
 import ProjectPicker from './ProjectPicker'
-import { Field, Num, Segmented, Disclosure, ConfBadge, SourceLink, Arrow } from './ui'
+import { Field, Num, Segmented, Disclosure, ConfBadge, SourceLink, Arrow, GitHubMark } from './ui'
+
+const REPO_URL = 'https://github.com/coder-kuttappan/bangalore-buy-vs-rent'
 import { sharingEnabled, fetchStats, count } from './lib/quotes'
 
 // the "advanced" slice of a scenario — everything held in the adv state object
@@ -277,7 +279,8 @@ export default function App() {
 
   return (
     <div id="top" className={`mx-auto max-w-6xl px-4 pt-6 sm:pt-10 ${open && !answerVisible ? 'pb-28 lg:pb-12' : 'pb-12'}`}>
-      <header>
+      <header className="flex items-start justify-between gap-4">
+        <div>
         <h1 className="text-xl font-bold tracking-tight text-stone-900 sm:text-2xl">
           Buy vs Rent <span className="text-teal-800">Bangalore</span>
           <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-semibold uppercase tracking-wide text-amber-900">beta</span>
@@ -286,6 +289,17 @@ export default function App() {
         {hpi.stale && (
           <p className="mt-2 inline-block rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Newer official price data is out; an update is pending.</p>
         )}
+        </div>
+        <a
+          href={REPO_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Source code on GitHub"
+          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full text-sm font-semibold text-stone-600 transition hover:text-stone-900 sm:px-3"
+        >
+          <GitHubMark />
+          <span className="hidden sm:inline">GitHub</span>
+        </a>
       </header>
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-10">
@@ -644,7 +658,11 @@ export default function App() {
       <Explore rows={compareRows} kind={kind} onPick={(name) => openArea(name)} open={explore} setOpen={setExplore} />
 
       <footer className="mt-10 text-sm text-stone-700">
-        Arithmetic, not advice. Built by Coder Kuttappan; the code and the quotes dataset are open.
+        Arithmetic, not advice. Built by{' '}
+        <a href="https://coderkuttappan.com" className="font-semibold text-stone-900 underline decoration-stone-400 underline-offset-2 hover:decoration-stone-900">Coder Kuttappan</a>
+        ; the{' '}
+        <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-stone-900 underline decoration-stone-400 underline-offset-2 hover:decoration-stone-900">code</a>
+        {' '}and the quotes dataset are open.
       </footer>
 
       {open && !answerVisible && (
