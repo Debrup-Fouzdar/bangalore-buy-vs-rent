@@ -36,6 +36,8 @@ textarea {
 @media (max-width: 640px) {
   .area-label span { padding: 0 5px; }
 }
+.labels-off .area-label { display: none; }
+.labels-off .area-label.is-selected { display: block; }
 /* Map size: as wide as its panel; on a wide screen as tall as the window allows
    beside the deck. */
 .area-map { height: 360px; }

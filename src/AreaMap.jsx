@@ -7,7 +7,7 @@ import 'leaflet/dist/leaflet.css'
 // unshaded because we have no estimate for it. Street map underneath from
 // OpenStreetMap, ward boundaries from DataMeet (see scripts/build-map.mjs).
 
-const NO_DATA = { color: '#a8a29e', weight: 0.6, opacity: 0.7, fill: false, interactive: false }
+const NO_DATA = { color: '#a8a29e', weight: 1, opacity: 0.9, dashArray: '3 3', fill: false, interactive: false }
 
 function circle(centre, km = 1.4, steps = 28) {
   const [lat, lon] = centre
@@ -18,11 +18,12 @@ function circle(centre, km = 1.4, steps = 28) {
 }
 
 // colourFor(area) -> fill colour; labelFor(area) -> number on the map; tipFor(area) -> hover text
-export default function AreaMap({ data, colourFor, labelFor, tipFor, selected, onPick }) {
+export default function AreaMap({ data, colourFor, labelFor, tipFor, selected, onPick, big }) {
   const holder = useRef(null)
   const mapRef = useRef(null)
   const shapes = useRef({}) // area name -> its polygons
   const labels = useRef({}) // area name -> its label marker
+  const cityBounds = useRef(null)
   const handlers = useRef({ onPick })
   useEffect(() => { handlers.current = { onPick } })
 
@@ -60,9 +61,33 @@ export default function AreaMap({ data, colourFor, labelFor, tipFor, selected, o
         icon: L.divIcon({ className: 'area-label', html: '', iconSize: [0, 0] }),
       }).addTo(map)
     }
-    map.fitBounds(L.latLngBounds(city), { padding: [4, 4] })
-    return () => { map.remove(); mapRef.current = null; shapes.current = {}; labels.current = {} }
+    cityBounds.current = L.latLngBounds(city)
+    map.fitBounds(cityBounds.current, { padding: [4, 4] })
+    // With 60+ areas the numbers crowd at city scale: show them once zoomed in
+    // (the selected area always keeps its number).
+    const showAt = map.getZoom() + 0.75
+    const setLabels = () => holder.current?.classList.toggle('labels-off', map.getZoom() < showAt)
+    map.on('zoomend', setLabels)
+    setLabels()
+    // the panel can grow (Expand) or the window resize: keep the map filling it
+    const ro = new ResizeObserver(() => map.invalidateSize())
+    ro.observe(holder.current)
+    return () => { ro.disconnect(); map.remove(); mapRef.current = null; shapes.current = {}; labels.current = {} }
   }, [data])
+
+  // expanded, the map is the page: let the mouse wheel and a finger move it
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (big) { map.scrollWheelZoom.enable(); map.dragging.enable() }
+    else { map.scrollWheelZoom.disable(); if (L.Browser.mobile) map.dragging.disable() }
+    // refit the city to the new size once the panel has grown or shrunk
+    const t = setTimeout(() => {
+      map.invalidateSize()
+      if (cityBounds.current) map.fitBounds(cityBounds.current, { padding: [8, 8] })
+    }, 50)
+    return () => clearTimeout(t)
+  }, [big])
 
   // recolour and relabel whenever the numbers or the selection change
   useEffect(() => {
@@ -71,12 +96,16 @@ export default function AreaMap({ data, colourFor, labelFor, tipFor, selected, o
       const isSelected = area === selected
       layer.setStyle({
         fillColor: fill,
-        color: isSelected ? '#1c1917' : fill === '#f0fdfa' ? '#5eead4' : fill,
+        color: isSelected ? '#1c1917' : '#ffffff',
+        opacity: isSelected ? 1 : 0.7,
         weight: isSelected ? 2.5 : 1,
       })
       if (isSelected) layer.bringToFront()
       const el = labels.current[area]?.getElement()
-      if (el) el.innerHTML = `<span>${labelFor(area)}</span>`
+      if (el) {
+        el.innerHTML = `<span>${labelFor(area)}</span>`
+        el.classList.toggle('is-selected', isSelected)
+      }
       layer.setTooltipContent(tipFor(area))
     }
   })
@@ -84,7 +113,7 @@ export default function AreaMap({ data, colourFor, labelFor, tipFor, selected, o
   return (
     <div
       ref={holder}
-      className="area-map w-full overflow-hidden rounded-xl"
+      className={`w-full overflow-hidden rounded-xl ${big ? 'min-h-[60vh] flex-1' : 'area-map'}`}
       role="img"
       aria-label="Map of Bangalore with areas shaded by years until buying breaks even. The table of all areas has the same numbers."
     />
