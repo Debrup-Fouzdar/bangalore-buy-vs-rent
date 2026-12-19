@@ -67,7 +67,11 @@ Someone with a real quote can choose to add it to an open dataset. Only this is 
 
 ## Licence
 
-[MIT](./LICENSE). Use it, fork it, adapt it for your own city.
+- **Code:** [MIT](./LICENSE). Use it, fork it, adapt it for your own city.
+- **Shared quotes** (the CSV at `/quotes.csv` on the quotes service): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Reuse them freely, with credit to "Buy vs Rent Bangalore by Coder Kuttappan".
+- **Project and building names** (`public/projects.json`) come from [OpenStreetMap](https://www.openstreetmap.org/copyright) and stay under the [ODbL](https://opendatacommons.org/licenses/odbl/): credit OpenStreetMap contributors, and share anything built from that list under the same licence.
+- **Ward boundaries** come from [DataMeet](https://github.com/datameet/Municipal_Spatial_Data), CC BY 4.0.
+- **Area estimates** (prices, rents and growth in `src/data/areas.js`) are research estimates. The MIT licence covers the code around them, not these figures; they are not offered for reuse as a dataset.
 
 ## Disclaimer
 

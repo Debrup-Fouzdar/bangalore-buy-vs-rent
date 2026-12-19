@@ -75,7 +75,7 @@ export default function ShareQuote({
       ) : !open ? (
         <button type="button" onClick={() => setOpen(true)} className="w-full text-left">
           <span className="font-medium text-teal-700">Is this a real quote? Add it to the open dataset →</span>
-          <span className="block text-xs text-stone-600">Anonymous. It helps the next person see what flats here really cost.</span>
+          <span className="block text-xs text-stone-600">Anonymous, and published openly (CC BY 4.0). It helps the next person see what flats here really cost.</span>
         </button>
       ) : (
         <div className="space-y-3">

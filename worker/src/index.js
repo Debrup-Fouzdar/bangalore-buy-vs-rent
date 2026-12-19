@@ -110,7 +110,7 @@ export default {
       }
       if (request.method === 'GET' && pathname === '/quotes.csv') {
         return new Response(toCsv(await publishedRows(env)), {
-          headers: { ...cors, 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
+          headers: { ...cors, 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'public, max-age=300', Link: '<https://creativecommons.org/licenses/by/4.0/>; rel="license"' },
         })
       }
       return json({ error: 'Not found.' }, 404, cors)
