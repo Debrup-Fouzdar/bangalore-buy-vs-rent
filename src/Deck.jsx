@@ -21,6 +21,19 @@ function flipLine(t, assumed, horizon) {
   return `Close call: over ${horizon} years, buying needs prices to grow over ${t.toFixed(1)}% a year.`
 }
 
+// scroll the deck ourselves; `moving` stays set (so our own scroll events are
+// ignored) until the deck has actually landed on the target
+function glide(moving, el, target, smooth) {
+  moving.current = true
+  el.scrollTo({ left: target, behavior: smooth ? 'smooth' : 'instant' })
+  const started = Date.now()
+  const check = () => {
+    if (Math.abs(el.scrollLeft - target) <= 2 || Date.now() - started > 1500) moving.current = false
+    else requestAnimationFrame(check)
+  }
+  requestAnimationFrame(check)
+}
+
 const yearsBig = (be) => (be === null ? `${LIMIT}+` : halfYears(be))
 
 // One answer card per area, fastest first. Native scroll-snap does the
@@ -31,6 +44,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
   const cards = useRef({})
   const fromScroll = useRef(null) // the area the user scrolled to, so we don't scroll back at them
   const moving = useRef(false) // true while we scroll the deck ourselves
+  const placed = useRef(false) // the first placement (page load, shared link) jumps, never animates
   const [index, setIndex] = useState(() => Math.max(0, rows.findIndex((r) => r.name === current)))
   const alt = otherKind(kind)
 
@@ -70,15 +84,10 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
     setIndex(Math.max(0, rows.findIndex((r) => r.name === current)))
     if (fromScroll.current === current) { fromScroll.current = null; return }
     const target = anchor(el, c)
-    if (Math.abs(el.scrollLeft - target) > 4) {
-      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      moving.current = true
-      el.scrollTo({ left: target, behavior: reduce ? 'auto' : 'smooth' })
-      // release once the scroll settles (scrollend where supported, a timer otherwise)
-      const done = () => { moving.current = false; el.removeEventListener('scrollend', done) }
-      el.addEventListener('scrollend', done)
-      setTimeout(done, reduce ? 50 : 900)
-    }
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const smooth = placed.current && !reduce
+    placed.current = true
+    if (Math.abs(el.scrollLeft - target) > 4) glide(moving, el, target, smooth)
   }, [current, rows])
 
   // a resize moves the snap points; put the current card back in place
@@ -88,9 +97,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
     const ro = new ResizeObserver(() => {
       const c = cards.current[current]
       if (!c) return
-      moving.current = true
-      el.scrollTo({ left: anchor(el, c), behavior: 'auto' })
-      requestAnimationFrame(() => { moving.current = false })
+      glide(moving, el, anchor(el, c), false)
     })
     ro.observe(el)
     return () => ro.disconnect()
@@ -109,7 +116,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
         role="region"
         aria-roledescription="carousel"
         aria-label={`Areas, fastest first. Showing ${index + 1} of ${rows.length}.`}
-        className="deck -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto scroll-smooth px-[7.5%] pb-3 pt-1 sm:mx-0 sm:scroll-px-0 sm:px-0"
+        className="deck -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-[7.5%] pb-3 pt-1 sm:mx-0 sm:scroll-px-0 sm:px-0"
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') { e.preventDefault(); go(1) }
           if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) }

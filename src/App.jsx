@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { simulate, appreciationTippingPoint, findBreakEven, BREAK_EVEN_LIMIT_YEARS as LIMIT } from './lib/calc'
-import { inr, inrFull, aboutYears, halfYears } from './lib/format'
+import { inr, inrFull, inrShort, aboutYears, halfYears } from './lib/format'
 import { AREAS, BHK_PRESETS, DEFAULTS, CITY_APPRECIATION } from './data/areas'
 import { HPI_SOURCE_URL, hpiStatus } from './data/hpi'
 import { MARKET } from './markets/india'
@@ -376,7 +376,7 @@ export default function App() {
               <dl className="grid grid-cols-3 gap-2">
                 {[
                   ['Price', inr(price)],
-                  ['EMI', `${inrFull(result.emi)}/mo`],
+                  ['EMI', `${inrShort(result.emi)}/mo`],
                   ['Cash upfront', inr(downPayment + result.upfrontCosts)],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-xl bg-white p-3 shadow-sm">

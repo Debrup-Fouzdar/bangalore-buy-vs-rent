@@ -43,3 +43,10 @@ export function aboutYears(y) {
   if (n === '½') return 'half a year'
   return `${n} years`
 }
+
+// For tight spaces: two decimals in lakhs, so ₹1,01,796 reads ₹1.02 L
+export function inrShort(value) {
+  if (Math.abs(value) >= 1e7) return inr(value)
+  if (Math.abs(value) >= 1e5) return `₹${(value / 1e5).toFixed(2)} L`
+  return inr(value)
+}
