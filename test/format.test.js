@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { inr, years, halfYears, aboutYears } from '../src/lib/format.js'
+import { inr, inrShort, years, halfYears, aboutYears } from '../src/lib/format.js'
 
 test('money reads in lakhs and crores, never as 100k', () => {
   assert.equal(inr(99600), '₹1.0 L')
@@ -21,4 +21,9 @@ test('headline years round to the nearest half', () => {
 test('exact years never show 12 months', () => {
   assert.equal(years(5.99), '6 yr')
   assert.equal(years(6.42), '6 yr 5 mo')
+})
+
+test('short money keeps full rupees under a lakh', () => {
+  assert.equal(inrShort(99800), '₹99,800')
+  assert.equal(inrShort(101796), '₹1.02 L')
 })

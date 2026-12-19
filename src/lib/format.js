@@ -44,9 +44,10 @@ export function aboutYears(y) {
   return `${n} years`
 }
 
-// For tight spaces: two decimals in lakhs, so ₹1,01,796 reads ₹1.02 L
+// For tight spaces: full rupees under a lakh (₹99,800), then two decimals in
+// lakhs (₹1,01,796 reads ₹1.02 L) — never "₹1.0 L" for a figure under a lakh
 export function inrShort(value) {
   if (Math.abs(value) >= 1e7) return inr(value)
-  if (Math.abs(value) >= 1e5) return `₹${(value / 1e5).toFixed(2)} L`
-  return inr(value)
+  if (Math.abs(value) >= 1e5) return `${value < 0 ? '-' : ''}₹${(Math.abs(value) / 1e5).toFixed(2)} L`
+  return inrFull(value)
 }
