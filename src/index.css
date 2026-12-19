@@ -34,11 +34,18 @@ textarea {
   pointer-events: none;
 }
 @media (max-width: 640px) {
-  .area-label span { font-size: 10px; padding: 0 4px; }
+  .area-label span { padding: 0 5px; }
 }
-/* Map size: full width on a phone; on a wide screen a square sized to the
-   window, so the whole section fits on one screen beside its explanation. */
-.area-map { height: 380px; }
+/* Map size: as wide as its panel; on a wide screen as tall as the window allows
+   beside the deck. */
+.area-map { height: 360px; }
 @media (min-width: 1024px) {
-  .area-map { height: clamp(340px, calc(100vh - 210px), 640px); width: clamp(340px, calc(100vh - 210px), 640px); }
+  .area-map { height: clamp(340px, calc(100vh - 220px), 560px); }
+}
+/* The area deck scrolls sideways; hide its scrollbar (the arrows and the
+   position line do that job) but keep it scrollable. */
+.deck { scrollbar-width: none; }
+.deck::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .deck { scroll-behavior: auto; }
 }

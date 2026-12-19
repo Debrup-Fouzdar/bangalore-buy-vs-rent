@@ -37,8 +37,8 @@ export default function ShareQuote({
       const result = await sendQuote(payload)
       setState({ status: 'done', result })
       onShared?.(result)
-    } catch (err) {
-      setState({ status: 'error', message: err.message })
+    } catch {
+      setState({ status: 'error', message: navigator.onLine === false ? "You seem to be offline. Your quote is still here; try again when you're connected." : "Couldn't send it just now. Your quote is still here; try again in a moment." })
     }
   }
 
@@ -65,7 +65,7 @@ export default function ShareQuote({
             : 'It looked a little unusual, so a person will check it before it is published.'}
         </p>
       ) : !ready ? (
-        <p className="text-xs text-stone-500">
+        <p className="text-sm text-stone-700">
           <strong className="text-stone-700">Got a real quote?</strong> Type its price or rent in the
           boxes above, and you can add it to the open dataset to help the next person.{' '}
           <button type="button" onClick={() => { setMatchesEstimate(true); setOpen(true) }} className="text-teal-700 underline decoration-dotted">
@@ -75,7 +75,7 @@ export default function ShareQuote({
       ) : !open ? (
         <button type="button" onClick={() => setOpen(true)} className="w-full text-left">
           <span className="font-medium text-teal-700">Is this a real quote? Add it to the open dataset →</span>
-          <span className="block text-xs text-stone-400">Anonymous. It helps the next person see what flats here really cost.</span>
+          <span className="block text-xs text-stone-600">Anonymous. It helps the next person see what flats here really cost.</span>
         </button>
       ) : (
         <div className="space-y-3">
@@ -89,7 +89,7 @@ export default function ShareQuote({
             </label>
           )}
 
-          <div className="rounded-lg bg-stone-50 px-3 py-2 text-xs text-stone-500">
+          <div className="rounded-lg bg-stone-50 px-3 py-2 text-sm text-stone-700">
             <div className="font-medium text-stone-700">Exactly what will be sent</div>
             <div className="mt-1">
               {payload.area} · {payload.bhk} · {payload.sqft} sqft
@@ -100,7 +100,7 @@ export default function ShareQuote({
               {' '}· this month
             </div>
             {!payload.project && (
-              <div className="mt-1">No project named — add one in the box near the top if you like.</div>
+              <div className="mt-1">No project named. Add one in the project box above if you like.</div>
             )}
             {payload.project && project?.lat === undefined && (
               <div className="mt-1">The project name was typed by hand, so a person checks it before it is published.</div>
@@ -117,17 +117,17 @@ export default function ShareQuote({
             </div>
           </div>
 
-          {state.status === 'error' && <p className="text-xs text-rose-600">{state.message}</p>}
+          {state.status === 'error' && <p role="alert" className="text-sm text-rose-800">{state.message}</p>}
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={submit}
               disabled={state.status === 'sending'}
-              className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-teal-800 disabled:opacity-50"
+              className="min-h-11 rounded-full bg-teal-700 px-5 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-50"
             >
-              {state.status === 'sending' ? 'Sending…' : 'Add my quote'}
+              {state.status === 'sending' ? 'Sending…' : state.status === 'error' ? 'Try again' : 'Add my quote'}
             </button>
-            <button type="button" onClick={() => { setOpen(false); setMatchesEstimate(false) }} className="text-sm text-stone-500 hover:underline">
+            <button type="button" onClick={() => { setOpen(false); setMatchesEstimate(false) }} className="min-h-11 text-sm text-stone-700 underline">
               Not now
             </button>
           </div>

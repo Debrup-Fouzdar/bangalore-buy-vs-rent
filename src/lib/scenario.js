@@ -246,6 +246,7 @@ export function compareAreas(scenario, simulate, findBreakEven) {
     }
     return {
       name: area.name,
+      confidence: area.confidence,
       pricePerSqft: defaults.pricePerSqft,
       rentMonthly: defaults.rentMonthly,
       appreciationPct: area.appreciationPct,

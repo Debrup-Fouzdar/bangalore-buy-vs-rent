@@ -49,7 +49,7 @@ export default function ProjectPicker({ value, onChange }) {
           ))}
         </ul>
       )}
-      <p className="mt-1.5 text-xs text-stone-400">
+      <p className="mt-1.5 text-xs text-stone-600">
         {picked
           ? 'Picked from the list.'
           : 'Optional. Pick from the list if it appears.'}

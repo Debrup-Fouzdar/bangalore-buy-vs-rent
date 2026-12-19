@@ -1,170 +1,108 @@
-import { useEffect, useMemo, useState } from 'react'
-import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
-  ResponsiveContainer, ReferenceLine,
-} from 'recharts'
-import {
-  simulate, appreciationTippingPoint, findBreakEven, BREAK_EVEN_LIMIT_YEARS,
-} from './lib/calc'
-import { inr, inrFull, years } from './lib/format'
-import { AREAS, BHK_PRESETS, DEFAULTS, DATA_ASOF, CITY_APPRECIATION } from './data/areas'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { simulate, appreciationTippingPoint, findBreakEven, BREAK_EVEN_LIMIT_YEARS as LIMIT } from './lib/calc'
+import { inr, inrFull, aboutYears, halfYears } from './lib/format'
+import { AREAS, BHK_PRESETS, DEFAULTS, CITY_APPRECIATION } from './data/areas'
 import { HPI_SOURCE_URL, hpiStatus } from './data/hpi'
 import { MARKET } from './markets/india'
 import {
-  defaultRent, defaultsFor, sizeCosts, defaultInteriors, encodeScenario, decodeScenario, toSimInputs, dealPrice,
+  defaultRent, defaultsFor, sizeCosts, defaultInteriors, toSimInputs, dealPrice,
   investOption, compareAreas, equityThreshold, INVEST_KINDS, FD_RETURN, EQUITY_RETURN,
 } from './lib/scenario'
-import Compare from './Compare'
+import { readLink, writeLink, investKind } from './lib/link'
+import Deck from './Deck'
+import { KIND_WORDS, otherKind } from './lib/kinds'
+import MapPanel from './MapPanel'
+import NetWorth from './NetWorth'
+import Explore from './Explore'
+import { CostsFields, LoanFields, InvestTaxFields } from './Assumptions'
 import ShareQuote from './ShareQuote'
 import ProjectPicker from './ProjectPicker'
+import { Field, Num, Segmented, Disclosure, ConfBadge, SourceLink, Arrow } from './ui'
 import { sharingEnabled, fetchStats, count } from './lib/quotes'
 
 // the "advanced" slice of a scenario — everything held in the adv state object
-const advFrom = (scenario) =>
-  Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, scenario[k]]))
-
-function ConfBadge({ level }) {
-  const tone =
-    level === 'high' || level === 'med-high'
-      ? 'bg-emerald-100 text-emerald-700'
-      : level === 'low'
-      ? 'bg-rose-100 text-rose-700'
-      : 'bg-amber-100 text-amber-700'
-  return (
-    <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${tone}`}>
-      {level} confidence
-    </span>
-  )
-}
-
-function SourceLink({ href, label = 'source', title }) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={(e) => e.stopPropagation()}
-      title={title}
-      className="whitespace-nowrap text-stone-400 underline decoration-dotted hover:text-teal-700"
-    >
-      {label} ↗
-    </a>
-  )
-}
-
-function Field({ label, hint, dirty, onReset, children }) {
-  return (
-    <label className="block">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-        <span className="text-sm font-medium text-stone-700">{label}</span>
-        <span className="flex flex-wrap items-baseline gap-1.5">
-          {hint && <span className="text-xs text-stone-400">{hint}</span>}
-          {dirty && onReset && (
-            <button
-              type="button"
-              title="Reset to our default for this area"
-              onClick={(e) => { e.preventDefault(); onReset() }}
-              className="text-xs text-stone-400 transition hover:text-teal-700"
-            >
-              ↺ reset
-            </button>
-          )}
-        </span>
-      </div>
-      <div className="mt-1">{children}</div>
-    </label>
-  )
-}
-
-function Num({ value, onChange, step = 1, min = 0, suffix }) {
-  // hold raw text while typing so clearing the field doesn't snap to 0; when
-  // the value changes from outside (area switch, reset), show the new value
-  const [text, setText] = useState(String(value))
-  const [shown, setShown] = useState(value)
-  if (value !== shown) {
-    setShown(value)
-    setText(String(value))
-  }
-  return (
-    <div className="relative">
-      <input
-        type="number"
-        value={text}
-        step={step}
-        min={min}
-        onChange={(e) => {
-          setText(e.target.value)
-          const n = Number(e.target.value)
-          if (e.target.value !== '' && !Number.isNaN(n)) onChange(n)
-        }}
-        onBlur={() => {
-          if (text === '' || Number.isNaN(Number(text))) setText(String(value))
-        }}
-        className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm
-                   focus:border-teal-600 focus:outline-none focus:ring-1 focus:ring-teal-600"
-      />
-      {suffix && (
-        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400">
-          {suffix}
-        </span>
-      )}
-    </div>
-  )
-}
+const advFrom = (scenario) => Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, scenario[k]]))
 
 // price tiers within an area, picked from the low / mid / high of its range
-const TIERS = [
-  ['low', 'Lower end'],
-  ['mid', 'Typical'],
-  ['high', 'Premium'],
-]
+const TIERS = [['low', 'Lower end'], ['mid', 'Typical'], ['high', 'Premium']]
+const tierRent = (area, bhk, tier) => Math.round(defaultRent(area, bhk) * area.pricePerSqft[tier] / area.pricePerSqft.mid / 500) * 500
+
+const capital = (t) => t[0].toUpperCase() + t.slice(1)
+const median = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]
+const byKind = (kind) => (a, b) => (a[kind].breakEven ?? 99) - (b[kind].breakEven ?? 99) || (a.fd.breakEven ?? 99) - (b.fd.breakEven ?? 99)
+
+// The city answer, worked out from every area so it follows each data refresh.
+function cityAnswer(rows, kind) {
+  const alt = otherKind(kind)
+  const reached = rows.map((r) => r[kind].breakEven).filter((b) => b !== null)
+  const altReached = rows.map((r) => r[alt].breakEven).filter((b) => b !== null).sort((a, b) => a - b)
+  const headline = reached.length
+    ? <>Buying pulls ahead of renting in about <span className="text-teal-800">{aboutYears(median(reached))}</span> in a typical Bangalore area.</>
+    : <>In no Bangalore area does buying pull ahead of renting within {LIMIT} years.</>
+  const altText = !altReached.length
+    ? `not within ${LIMIT} years anywhere`
+    : halfYears(altReached[0]) === halfYears(altReached[altReached.length - 1])
+    ? `about ${aboutYears(altReached[0])} in most areas`
+    : `${halfYears(altReached[0])} to ${aboutYears(altReached[altReached.length - 1])}, depending on the area`
+  const lead = kind === 'spend' ? "That's if the rent you save gets spent, as it does for most people." : `That's ${KIND_WORDS[kind].if}.`
+  const other = alt === 'fd' ? `Invest it in an FD instead and it takes ${altText}.` : `If it gets spent instead, it takes ${altText}.`
+  return { headline, sub: `${lead} ${other}` }
+}
 
 export default function App() {
-  // start from a shared link if the URL carries one, else our defaults
   const [initial] = useState(() => {
-    let shared = null
-    try { shared = decodeScenario(window.location.hash) } catch { /* fall back to defaults */ }
-    return shared || defaultsFor()
+    try { return readLink(window.location.hash) } catch { return readLink('') }
   })
-  const [areaName, setAreaName] = useState(initial.area)
-  const [bhk, setBhk] = useState(initial.bhk)
-  const [sqft, setSqftRaw] = useState(initial.sqft)
+  const s0 = initial.scenario
+  const [open, setOpen] = useState(initial.open)
+  const [areaName, setAreaName] = useState(s0.area)
+  const [deckArea, setDeckArea] = useState(initial.open ? s0.area : null) // null: start at the fastest area
+  const [bhk, setBhk] = useState(s0.bhk)
+  const [sqft, setSqftRaw] = useState(s0.sqft)
   const area = AREAS.find((a) => a.name === areaName)
-
-  const [pricePerSqft, setPricePerSqft] = useState(initial.pricePerSqft)
-  const [rentMonthly, setRentMonthly] = useState(initial.rentMonthly)
-  const [securityDeposit, setSecurityDeposit] = useState(initial.securityDeposit)
-  const [downPaymentPct, setDownPaymentPct] = useState(initial.downPaymentPct)
-  const [adv, setAdv] = useState(() => advFrom(initial))
-  const [copied, setCopied] = useState(false)
-  const [project, setProject] = useState(null) // which project or building the quote is for (optional)
-  // shared-quote medians per area, when the quotes API is configured
+  const [pricePerSqft, setPricePerSqft] = useState(s0.pricePerSqft)
+  const [rentMonthly, setRentMonthly] = useState(s0.rentMonthly)
+  const [securityDeposit, setSecurityDeposit] = useState(s0.securityDeposit)
+  const [downPaymentPct, setDownPaymentPct] = useState(s0.downPaymentPct)
+  const [adv, setAdv] = useState(() => advFrom(s0))
+  const [prevInvestFraction, setPrevInvestFraction] = useState(100)
+  const [project, setProject] = useState(null)
   const [quoteStats, setQuoteStats] = useState(null)
-  const loadQuoteStats = () => { fetchStats().then(setQuoteStats).catch(() => {}) }
-  useEffect(() => { if (sharingEnabled) loadQuoteStats() }, [])
-  useEffect(() => { count('view') }, [])
-  const [showAdv, setShowAdv] = useState(false)
-  const [showCosts, setShowCosts] = useState(false)
-  const [showMethod, setShowMethod] = useState(false)
-  const [showLeftOut, setShowLeftOut] = useState(false)
-  const [showInfo, setShowInfo] = useState(false)
+  const [mapOpen, setMapOpen] = useState(false)
+  const [door, setDoor] = useState(null) // 'flat' | 'what' | null
+  const [panel, setPanel] = useState(null) // level 3 panel for the open area
+  const [explore, setExplore] = useState(null) // level 3 panel at the page end
   const [showApprNote, setShowApprNote] = useState(false)
-  // remembers where the invest-discipline slider was before "It gets spent"
-  // zeroed it, so switching back to FD / mutual funds restores that value
-  const [prevInvestFraction, setPrevInvestFraction] = useState(DEFAULTS.investFraction)
+  const [undo, setUndo] = useState(null)
+  const [shared, setShared] = useState(false)
+  const [focusPrice, setFocusPrice] = useState(false)
+  const areaRef = useRef(null)
+  const areaHeading = useRef(null)
+  const answerRef = useRef(null)
+  const priceInput = useRef(null)
+  const [answerVisible, setAnswerVisible] = useState(true)
+
+  useEffect(() => { if (sharingEnabled) fetchStats().then(setQuoteStats).catch(() => {}) }, [])
+  useEffect(() => { count('view') }, [])
+  // a shared link lands on its area's answer, not on the city view above it
+  useEffect(() => {
+    if (!initial.open) return
+    const t = setTimeout(() => areaRef.current?.scrollIntoView({ block: 'start' }), 50)
+    return () => clearTimeout(t)
+  }, [initial.open])
 
   const price = dealPrice({ pricePerSqft, sqft, priceDiscountPct: adv.priceDiscountPct })
   const downPayment = price * downPaymentPct / 100
+  const kind = investKind(adv)
 
-  // maintenance and property tax track flat size — recompute when the size changes
   function setSqft(v) {
     setSqftRaw(v)
     setAdv((prev) => ({ ...prev, ...sizeCosts(v), interiorsBudget: defaultInteriors(pricePerSqft, v) }))
   }
 
-  // load a whole scenario at once (reset, or a shared link pasted into this tab)
   function applyScenario(d) {
     setAreaName(d.area)
+    setDeckArea(d.area)
     setBhk(d.bhk)
     setSqftRaw(d.sqft)
     setPricePerSqft(d.pricePerSqft)
@@ -174,17 +112,19 @@ export default function App() {
     setAdv(advFrom(d))
   }
 
-  // a shared link pasted into an already-open tab only changes the fragment,
-  // which doesn't reload the page — so listen for it and load that scenario
+  // a shared link pasted into an open tab only changes the fragment
   useEffect(() => {
     const onHashChange = () => {
-      const shared = decodeScenario(window.location.hash)
-      if (shared) applyScenario(shared)
+      const link = readLink(window.location.hash)
+      if (!link.open) return
+      applyScenario(link.scenario)
+      setOpen(true)
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
+  // switch the open area: its own price, rent and growth; personal settings stay
   function pickArea(name) {
     const a = AREAS.find((x) => x.name === name)
     const rent = defaultRent(a, bhk)
@@ -192,30 +132,43 @@ export default function App() {
     setPricePerSqft(a.pricePerSqft.mid)
     setRentMonthly(rent)
     setSecurityDeposit(MARKET.renting.securityDepositMonths * rent)
-    setAdv((prev) => ({
-      ...prev,
-      appreciationPct: a.appreciationPct,
-      interiorsBudget: defaultInteriors(a.pricePerSqft.mid, sqft),
-    }))
+    setAdv((prev) => ({ ...prev, appreciationPct: a.appreciationPct, interiorsBudget: defaultInteriors(a.pricePerSqft.mid, sqft) }))
   }
 
-  // restore everything to our researched defaults for the current area + size
-  function resetAll() {
-    applyScenario(defaultsFor(area.name, bhk))
-    setPrevInvestFraction(DEFAULTS.investFraction)
+  function openArea(name, { quote = false } = {}) {
+    if (!open || name !== areaName) pickArea(name)
+    setDeckArea(name)
+    setOpen(true)
+    setMapOpen(false)
+    if (quote) { setDoor('flat'); setFocusPrice(true) }
+    requestAnimationFrame(() => {
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      areaRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+      if (!quote) areaHeading.current?.focus({ preventScroll: true })
+    })
   }
 
-  // pick where the spare money goes: 'fd', 'equity' or 'spend' (not saved)
-  function pickInvest(kind) {
-    if (kind === 'spend') {
-      // remember the slider position so switching back restores it
+  useEffect(() => {
+    if (focusPrice && door === 'flat' && priceInput.current) {
+      priceInput.current.focus({ preventScroll: true })
+      setFocusPrice(false)
+    }
+  }, [focusPrice, door])
+
+  function closeArea() {
+    setOpen(false)
+    setDoor(null)
+    requestAnimationFrame(() => document.getElementById('top')?.scrollIntoView({ block: 'start' }))
+  }
+
+  function pickInvest(next) {
+    if (next === 'spend') {
       if (adv.investFraction > 0) setPrevInvestFraction(adv.investFraction)
       setAdv({ ...adv, ...investOption('spend', adv) })
     } else {
-      setAdv({ ...adv, ...investOption(kind, { ...adv, investFraction: adv.investFraction || prevInvestFraction }) })
+      setAdv({ ...adv, ...investOption(next, { ...adv, investFraction: adv.investFraction || prevInvestFraction }) })
     }
   }
-
 
   function pickBhk(label) {
     const preset = BHK_PRESETS.find((b) => b.label === label)
@@ -226,1055 +179,441 @@ export default function App() {
     setSecurityDeposit(MARKET.renting.securityDepositMonths * rent)
   }
 
-  // the whole scenario as one object — feeds the engine and the shareable link
-  const scenario = useMemo(
-    () => ({
-      ...adv, area: areaName, bhk, sqft, pricePerSqft, rentMonthly, securityDeposit, downPaymentPct,
-    }),
-    [adv, areaName, bhk, sqft, pricePerSqft, rentMonthly, securityDeposit, downPaymentPct],
-  )
-  const simInputs = useMemo(() => toSimInputs(scenario), [scenario])
-
-  // keep the address bar in step with the scenario, so the URL is always a
-  // link to exactly what's on screen. It lives in the fragment (#...), which
-  // browsers never send to a server.
-  useEffect(() => {
-    const encoded = encodeScenario(scenario)
-    const url = window.location.pathname + window.location.search + (encoded ? `#${encoded}` : '')
-    // Safari throws if this is called too often (e.g. while dragging a slider);
-    // a missed update is harmless, the next change writes the link again
-    try { window.history.replaceState(null, '', url) } catch { /* ignore */ }
-  }, [scenario])
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(window.location.href)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    } catch { /* clipboard blocked — the address bar already holds the link */ }
-  }
-
-  // changing the slab moves the tax on returns with it while the two are linked
-  function setSlab(v) {
-    setAdv({
-      ...adv,
-      marginalTaxPct: v,
-      investTaxPct: adv.investTaxPct === adv.marginalTaxPct ? v : adv.investTaxPct,
-    })
-  }
-
-  const result = useMemo(() => simulate(simInputs), [simInputs])
-  const verdictBuy = result.verdict === 'buy'
-
-  // true break-even, independent of the graph window (rent keeps rising, loan
-  // finishes at tenure — the crossover can land well past "compare over")
-  const breakEven = useMemo(() => findBreakEven(simInputs), [simInputs])
-  const breakEvenYear = breakEven === null ? null : new Date().getFullYear() + Math.round(breakEven)
-
-  // Share the result in words, with a link that opens this exact scenario. The
-  // link goes through the area's own page (/a/<area>/) so that messaging apps
-  // show that area's headline in the preview.
-  const [shared, setShared] = useState(false)
-  async function shareResult() {
-    const slug = areaName.toLowerCase().replace(/ /g, '-')
-    const url = `${window.location.origin}/a/${slug}/${window.location.hash}`
-    const text = breakEven === null
-      ? `In ${areaName}, renting a ${bhk} stays ahead of buying for ${BREAK_EVEN_LIMIT_YEARS}+ years on my numbers. Check your own:`
-      : `In ${areaName}, buying a ${bhk} pulls ahead of renting after ${years(breakEven)} on my numbers. Check your own:`
-    count('share')
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: 'Buy vs Rent Bangalore', text, url })
-      } else {
-        await navigator.clipboard.writeText(`${text} ${url}`)
-        setShared(true)
-        setTimeout(() => setShared(false), 2500)
-      }
-    } catch { /* the user closed the share sheet, or the clipboard is blocked */ }
-  }
-
-
-  // the same scenario with the spare money in an FD, and in equity funds —
-  // shown side by side because this choice often decides the answer
-  const INVEST_LABELS = {
-    fd: `Fixed deposit (${FD_RETURN}%, taxed yearly)`,
-    equity: `Equity funds (${EQUITY_RETURN}%, taxed at sale)`,
-    spend: 'Not saved (monthly savings get spent)',
-  }
-  const byInvestment = INVEST_KINDS.map((kind) => {
-    const option = investOption(kind, scenario)
-    const r = simulate(toSimInputs({ ...scenario, ...option }))
-    return {
-      kind,
-      label: INVEST_LABELS[kind],
-      verdict: r.verdict,
-      margin: r.margin,
-      breakEven: findBreakEven(toSimInputs({ ...scenario, ...option })),
-      active: kind === 'spend'
-        ? scenario.investFraction === 0 && scenario.investReturnPct === option.investReturnPct
-          && scenario.investTaxPct === option.investTaxPct && scenario.investExitTaxPct === option.investExitTaxPct
-        : scenario.investFraction > 0
-          && scenario.investReturnPct === option.investReturnPct
-          && scenario.investTaxPct === option.investTaxPct
-          && scenario.investExitTaxPct === option.investExitTaxPct,
-    }
-  })
-  // the answers differ meaningfully if one never breaks even, or they are 3+ years apart
-  const reached = byInvestment.map((o) => o.breakEven)
-  const investmentDecides = reached.some((b) => b === null) !== reached.every((b) => b === null)
-    || Math.max(...reached.filter((b) => b !== null), 0) - Math.min(...reached.filter((b) => b !== null), 0) >= 3
-  // how good equity returns must be before renting-and-investing stays ahead
-  const equityLimit = equityThreshold(scenario, findBreakEven)
-
-  // every area on the user's own settings, for the map and list
-  const compareRows = useMemo(() => compareAreas(scenario, simulate, findBreakEven), [scenario])
-
-  function pickFromCompare(name) {
-    pickArea(name)
-    document.getElementById('calculator')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
-  // pick a price tier within the area; rent moves with it so both sides still
-  // describe the same flat
   function pickTier(tier) {
     const ppsf = area.pricePerSqft[tier]
-    const rent = Math.round(defaultRent(area, bhk) * ppsf / area.pricePerSqft.mid / 500) * 500
+    const rent = tierRent(area, bhk, tier)
     setPricePerSqft(ppsf)
     setRentMonthly(rent)
     setSecurityDeposit(MARKET.renting.securityDepositMonths * rent)
     setAdv((prev) => ({ ...prev, interiorsBudget: defaultInteriors(ppsf, sqft) }))
   }
 
-  // does the verdict survive across the likely range of appreciation?
-  const verdictAt = (pct) => simulate({ ...simInputs, appreciationPct: pct }).verdict
-  const rangeVerdicts = {
-    low: verdictAt(area.appreciationPct),
-    high: verdictAt(area.appreciationListingPct),
+  function setSlab(v) {
+    setAdv({ ...adv, marginalTaxPct: v, investTaxPct: adv.investTaxPct === adv.marginalTaxPct ? v : adv.investTaxPct })
   }
 
-  // the two levers that flip the verdict, everything else held
-  const tippingAppreciation = useMemo(() => appreciationTippingPoint(simInputs), [simInputs])
+  const scenario = useMemo(
+    () => ({ ...adv, area: areaName, bhk, sqft, pricePerSqft, rentMonthly, securityDeposit, downPaymentPct }),
+    [adv, areaName, bhk, sqft, pricePerSqft, rentMonthly, securityDeposit, downPaymentPct],
+  )
+  const simInputs = useMemo(() => toSimInputs(scenario), [scenario])
+
+  // the address bar is always a link to what's on screen (the fragment never
+  // reaches a server); the city view has no fragment at all
+  useEffect(() => {
+    const frag = writeLink(scenario, open)
+    const url = window.location.pathname + window.location.search + (frag ? `#${frag}` : '')
+    try { window.history.replaceState(null, '', url) } catch { /* Safari rate-limits this; the next change writes it */ }
+  }, [scenario, open])
+
+  function resetAll() {
+    setUndo(scenario)
+    const d = defaultsFor(area.name, bhk)
+    applyScenario({ ...d, ...investOption(kind, { ...d, investFraction: adv.investFraction || 100 }) })
+  }
+  function undoReset() {
+    if (undo) applyScenario(undo)
+    setUndo(null)
+  }
+
+  const result = useMemo(() => simulate(simInputs), [simInputs])
+  const breakEven = useMemo(() => findBreakEven(simInputs), [simInputs])
+  const breakEvenYear = breakEven === null ? null : new Date().getFullYear() + Math.round(breakEven)
+
+  const byInvestment = useMemo(() => INVEST_KINDS.map((k) => {
+    const inputs = toSimInputs({ ...scenario, ...investOption(k, scenario) })
+    return { kind: k, breakEven: findBreakEven(inputs) }
+  }), [scenario])
+  const altBreakEven = byInvestment.find((o) => o.kind === otherKind(kind)).breakEven
+  const equityLimit = useMemo(() => equityThreshold(scenario, findBreakEven), [scenario])
+
+  const compareRows = useMemo(() => compareAreas(scenario, simulate, findBreakEven), [scenario])
+  const deckRows = [...compareRows].sort(byKind(kind))
+  const city = cityAnswer(compareRows, kind)
+
+  const verdictAt = (pct) => simulate({ ...simInputs, appreciationPct: pct }).verdict
+  const rangeLow = verdictAt(area.appreciationPct)
+  const rangeHigh = verdictAt(area.appreciationListingPct)
+  const tipping = useMemo(() => appreciationTippingPoint(simInputs), [simInputs])
+
+  const priceChanged = !TIERS.some(([t]) => area.pricePerSqft[t] === pricePerSqft)
+  const rentChanged = rentMonthly !== defaultRent(area, bhk) && !TIERS.some(([t]) => rentMonthly === tierRent(area, bhk, t))
+  const yourQuote = priceChanged || rentChanged
+
+  const headline = breakEven === null
+    ? `Renting stays ahead for at least ${LIMIT} years`
+    : breakEven < 0.5
+    ? 'Buying is ahead almost at once'
+    : `Buying pulls ahead after about ${aboutYears(breakEven)}`
+
+  async function shareResult() {
+    const slug = areaName.toLowerCase().replace(/ /g, '-')
+    const url = `${window.location.origin}/a/${slug}/${window.location.hash}`
+    const text = breakEven === null
+      ? `In ${areaName}, renting a ${bhk} stays ahead of buying for ${LIMIT}+ years on my numbers. Check your own:`
+      : `In ${areaName}, buying a ${bhk} pulls ahead of renting after about ${aboutYears(breakEven)} on my numbers. Check your own:`
+    count('share')
+    try {
+      if (navigator.share) await navigator.share({ title: 'Buy vs Rent Bangalore', text, url })
+      else {
+        await navigator.clipboard.writeText(`${text} ${url}`)
+        setShared(true)
+        setTimeout(() => setShared(false), 2500)
+      }
+    } catch { /* share sheet closed, or clipboard blocked */ }
+  }
+
+  // the pinned answer bar on a phone shows while the answer card is off screen
+  useEffect(() => {
+    const el = answerRef.current
+    if (!el || !open) return
+    const io = new IntersectionObserver(([e]) => setAnswerVisible(e.isIntersecting || e.boundingClientRect.top > 0))
+    io.observe(el)
+    return () => io.disconnect()
+  }, [open])
+
+  const onCentre = useCallback((name) => setDeckArea(name), [])
+  const hpi = hpiStatus()
+  const mapSelected = open ? areaName : deckArea ?? deckRows[0].name
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3 sm:mb-8">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Buy vs Rent <span className="text-teal-700">Bangalore</span>
-            <span className="ml-2 align-middle rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-amber-700">
-              beta
-            </span>
-          </h1>
-          <p className="mt-2 text-stone-600">
-            See whether buying or renting actually leaves you{' '}
-            <strong className="font-semibold text-stone-800">richer</strong>.{' '}
-            <span className="text-stone-400">No broker, no agenda.</span>
-          </p>
-        </div>
-        <div className="flex items-center gap-2 text-xs text-stone-400">
-          <span>
-            Area estimates: {DATA_ASOF} · price index: {hpiStatus().latest.replace('.', ' ')}
-            {hpiStatus().stale && (
-              <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-700">
-                newer official data is out — update pending
-              </span>
-            )}
-          </span>
-          <span>·</span>
-          <div className="relative">
-            <button
-              onClick={() => setShowInfo(!showInfo)}
-              className="inline-flex items-center gap-1 rounded-full border border-stone-300 px-2 py-0.5 font-medium text-stone-500 transition hover:bg-stone-100"
-            >
-              <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full border border-stone-400 text-[9px] font-bold">
-                i
-              </span>
-              Disclaimer
-            </button>
-            {showInfo && (
-              <>
-                <div className="fixed inset-0 z-10" onClick={() => setShowInfo(false)} />
-                <div className="absolute right-0 top-full z-20 mt-2 w-80 rounded-xl border border-stone-200 bg-white p-4 text-left text-sm leading-relaxed text-stone-600 shadow-lg">
-                  <strong className="text-stone-800">These are estimates, not quotes.</strong>{' '}
-                  Prices and rents come from property listing sites, which usually run higher
-                  than the price flats actually sell or rent for — so we adjust them down.
-                  Appreciation (how fast prices rise) is the least certain figure. Official
-                  records give one rate for the whole city; how each area differs is estimated
-                  from listing trends. We show both ends of the likely range. Treat every
-                  number as a ballpark.
-                  <strong className="mt-2 block text-stone-800">
-                    Do not make a purchase decision solely based on this tool.
-                  </strong>
-                  Get real numbers for your specific flat, area and loan first.
-                  <button
-                    onClick={() => setShowInfo(false)}
-                    className="mt-3 block text-xs font-medium text-teal-700"
-                  >
-                    Got it
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+    <div id="top" className={`mx-auto max-w-6xl px-4 pt-6 sm:pt-10 ${open && !answerVisible ? 'pb-28 lg:pb-12' : 'pb-12'}`}>
+      <header>
+        <h1 className="text-xl font-bold tracking-tight text-stone-900 sm:text-2xl">
+          Buy vs Rent <span className="text-teal-800">Bangalore</span>
+          <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-semibold uppercase tracking-wide text-amber-900">beta</span>
+        </h1>
+        <p className="mt-1 text-sm text-stone-700">See whether buying or renting leaves you richer. No broker, no agenda.</p>
+        {hpi.stale && (
+          <p className="mt-2 inline-block rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Newer official price data is out; an update is pending.</p>
+        )}
       </header>
 
-      <Compare
-        rows={compareRows}
-        bhk={bhk}
-        selected={areaName}
-        onPick={pickFromCompare}
-      />
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-10">
+        <div className="min-w-0">
+          <section aria-labelledby="city-answer" className="mt-6 sm:mt-8">
+            <h2 id="city-answer" className="max-w-[22ch] text-[1.75rem] font-bold leading-[1.12] tracking-tight text-stone-900 sm:text-4xl" style={{ textWrap: 'balance' }}>
+              {city.headline}
+            </h2>
+            <p className="mt-3 max-w-prose text-base leading-relaxed text-stone-700">{city.sub}</p>
+          </section>
 
-      <div id="calculator" className="grid scroll-mt-4 gap-8 lg:grid-cols-[360px_1fr]">
-        {/* inputs */}
-        <div className="min-w-0 space-y-4">
-          <div className="rounded-2xl bg-white p-5 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-stone-100 pb-3">
-              <span className="text-xs font-semibold uppercase tracking-wide text-stone-400">
-                Your scenario
-              </span>
-              <span className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={copyLink}
-                  title="Copy a link to exactly this scenario"
-                  className="text-xs text-stone-400 transition hover:text-teal-700"
-                >
-                  {copied ? '✓ Link copied' : '🔗 Copy link'}
-                </button>
-                <button
-                  type="button"
-                  onClick={resetAll}
-                  className="text-xs text-stone-400 transition hover:text-teal-700"
-                >
-                  ↺ Reset to defaults
-                </button>
-              </span>
+          <Deck
+            rows={deckRows}
+            kind={kind}
+            bhk={bhk}
+            sqft={sqft}
+            current={deckArea ?? deckRows[0].name}
+            onCentre={onCentre}
+            onOpen={(name) => openArea(name)}
+            onMap={() => setMapOpen(!mapOpen)}
+            onQuote={() => openArea(deckArea ?? deckRows[0].name, { quote: true })}
+            mapOpen={mapOpen}
+          />
+          {mapOpen && (
+            <div className="mt-4 lg:hidden">
+              <MapPanel rows={compareRows} kind={kind} selected={mapSelected} onPick={(name) => openArea(name)} />
             </div>
-            <p className="text-sm text-stone-600">
-              <strong className="text-stone-800">Have a quote?</strong> Pick the area and put in
-              its price and rent. Until you do, these are our starting estimates.
-            </p>
-            <Field label="Area">
-              <select
-                value={areaName}
-                onChange={(e) => pickArea(e.target.value)}
-                className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm
-                           focus:border-teal-600 focus:outline-none"
+          )}
+        </div>
+        <aside className="hidden lg:block">
+          <div className="sticky top-6 mt-8">
+            <MapPanel rows={compareRows} kind={kind} selected={mapSelected} onPick={(name) => openArea(name)} />
+          </div>
+        </aside>
+      </div>
+
+      {open && (
+        <section ref={areaRef} aria-labelledby="area-title" className="mt-12 scroll-mt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="area-title" ref={areaHeading} tabIndex={-1} className="text-2xl font-bold tracking-tight text-stone-900 outline-none">
+              {areaName}, {bhk}
+              {yourQuote && <span className="ml-2 rounded-full bg-stone-200 px-2.5 py-1 align-middle text-xs font-semibold text-stone-800">Your quote</span>}
+            </h2>
+            <button type="button" onClick={closeArea} className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-teal-800">
+              <Arrow dir="left" className="h-4 w-4" /> All areas
+            </button>
+          </div>
+
+          <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="min-w-0 space-y-4">
+              <div
+                ref={answerRef}
+                className={`rounded-2xl p-6 text-white shadow-sm ${breakEven === null ? 'bg-indigo-800' : 'bg-teal-800'}`}
               >
-                {AREAS.map((a) => (
-                  <option key={a.name}>{a.name}</option>
-                ))}
-              </select>
-              <p className="mt-1.5 text-xs text-stone-400">
-                Defaults describe: <span className="font-medium text-stone-500">{area.segment}</span>
-              </p>
-            </Field>
-
-            {sharingEnabled && (
-              <Field label="Project or building">
-                <ProjectPicker value={project} onChange={setProject} />
-              </Field>
-            )}
-
-            <Field label="Size">
-              <div className="flex flex-wrap items-center gap-2">
-                {BHK_PRESETS.map((b) => (
-                  <button
-                    key={b.label}
-                    onClick={() => pickBhk(b.label)}
-                    className={`rounded-full px-3 py-1.5 text-sm transition ${
-                      bhk === b.label
-                        ? 'bg-teal-700 text-white'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                    }`}
-                  >
-                    {b.label}
-                  </button>
-                ))}
-                <div className="ml-auto w-24">
-                  <Num value={sqft} onChange={setSqft} step={50} suffix="sqft" />
-                </div>
-              </div>
-            </Field>
-
-            <Field
-              label="Price per sqft"
-              dirty={pricePerSqft !== area.pricePerSqft.mid}
-              onReset={() => setPricePerSqft(area.pricePerSqft.mid)}
-              hint={
-                <span className="inline-flex items-center gap-1.5">
-                  range {inrFull(area.pricePerSqft.low)}–{inrFull(area.pricePerSqft.high)}{' '}
-                  <ConfBadge level={area.confidence} />
-                </span>
-              }
-            >
-              <Num value={pricePerSqft} onChange={setPricePerSqft} step={100} suffix="₹/sqft" />
-              <div className="mt-2 flex flex-wrap gap-2">
-                {TIERS.map(([tier, label]) => (
-                  <button
-                    key={tier}
-                    type="button"
-                    onClick={() => pickTier(tier)}
-                    className={`rounded-full px-3 py-1 text-xs transition ${
-                      pricePerSqft === area.pricePerSqft[tier]
-                        ? 'bg-teal-700 text-white'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                    }`}
-                  >
-                    {label} {inrFull(area.pricePerSqft[tier])}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-1 text-xs text-stone-400">
-                Lower end is older or resale flats; premium is a top-tier builder or a new
-                launch. Rent moves with it. A specific project can sit outside this range —
-                type your own numbers if you have a quote.
-              </p>
-            </Field>
-
-            <div className="rounded-lg bg-stone-50 px-3 py-2 text-sm">
-              Property price: <strong>{inr(price)}</strong>{' '}
-              <span className="text-stone-400">({inrFull(price)})</span>
-            </div>
-
-            <Field label="Down payment" hint={inr(downPayment)}>
-              <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  step={5}
-                  value={downPaymentPct}
-                  onChange={(e) => setDownPaymentPct(Number(e.target.value))}
-                  className="flex-1 accent-teal-700"
-                />
-                <span className="w-12 text-right text-sm font-medium">{downPaymentPct}%</span>
-              </div>
-            </Field>
-
-            <Field
-              label="Monthly rent for an equivalent home"
-              hint={`typical ${inr(defaultRent(area, bhk))}`}
-              dirty={rentMonthly !== defaultRent(area, bhk)}
-              onReset={() => setRentMonthly(defaultRent(area, bhk))}
-            >
-              <Num value={rentMonthly} onChange={setRentMonthly} step={1000} suffix="₹/mo" />
-            </Field>
-
-            {sharingEnabled && (
-              <ShareQuote
-                key={areaName}
-                area={areaName}
-                bhk={bhk}
-                sqft={sqft}
-                pricePerSqft={pricePerSqft}
-                rentMonthly={rentMonthly}
-                project={project}
-                priceChanged={!TIERS.some(([t]) => area.pricePerSqft[t] === pricePerSqft)}
-                rentChanged={rentMonthly !== defaultRent(area, bhk)
-                  && !TIERS.some(([t]) => rentMonthly === Math.round(defaultRent(area, bhk) * area.pricePerSqft[t] / area.pricePerSqft.mid / 500) * 500)}
-                tierFromPrice={TIERS.map(([t]) => t).find((t) => area.pricePerSqft[t] === pricePerSqft) || null}
-                areaStats={quoteStats?.areas?.[areaName] || null}
-                minimumToShow={quoteStats?.minimumToShow ?? 5}
-                onShared={(result) => {
-                  // show the new count straight away rather than waiting for the cached summary
-                  if (result?.area) {
-                    setQuoteStats((prev) => ({ ...(prev || {}), areas: { ...(prev?.areas || {}), [areaName]: result.area } }))
-                  }
-                }}
-              />
-            )}
-
-            <div className="border-t border-stone-100 pt-4 space-y-4">
-              <div className="text-xs font-semibold uppercase tracking-wide text-stone-400">
-                The two numbers that decide this
-              </div>
-
-              <Field
-                label="Property appreciation"
-                dirty={adv.appreciationPct !== area.appreciationPct}
-                onReset={() => setAdv({ ...adv, appreciationPct: area.appreciationPct })}
-                hint={
-                  <span className="inline-flex items-center gap-1.5">
-                    {area.name} likely {area.appreciationPct}–{area.appreciationListingPct}%/yr{' '}
-                    <ConfBadge level={area.appConfidence} />
-                  </span>
-                }
-              >
-                <Num
-                  value={adv.appreciationPct}
-                  step={0.5}
-                  onChange={(v) => setAdv({ ...adv, appreciationPct: v })}
-                  suffix="%/yr"
-                />
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {[
-                    ['Official records', area.appreciationPct],
-                    ['Asking-price trend', area.appreciationListingPct],
-                  ].map(([label, val]) => (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => setAdv({ ...adv, appreciationPct: val })}
-                      className={`rounded-full px-3 py-1 text-xs transition ${
-                        adv.appreciationPct === val
-                          ? 'bg-teal-700 text-white'
-                          : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                      }`}
-                    >
-                      {label} {val}%
-                    </button>
-                  ))}
-                </div>
+                <p aria-live="polite" className="text-[1.75rem] font-bold leading-tight sm:text-3xl" style={{ textWrap: 'balance' }}>
+                  {headline}
+                </p>
+                <p className={`mt-2 text-base ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
+                  {breakEven === null
+                    ? `${capital(KIND_WORDS[kind].if)}. We don't project past ${LIMIT} years.`
+                    : `That's around ${breakEvenYear}, ${KIND_WORDS[kind].if}. Leave before then and renting would have left you richer.`}
+                </p>
+                <p className={`mt-3 text-sm ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
+                  {KIND_WORDS[otherKind(kind)].short}: <strong className="text-white">{altBreakEven === null ? `not within ${LIMIT} years` : `about ${aboutYears(altBreakEven)}`}</strong>.
+                </p>
+                <p className={`mt-1 text-sm ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
+                  {rangeLow === rangeHigh
+                    ? `Over ${adv.horizonYears} years the answer holds across the likely house-price growth for ${areaName} (${area.appreciationPct}–${area.appreciationListingPct}% a year).`
+                    : `Close call: over ${adv.horizonYears} years renting wins at the official growth rate (${area.appreciationPct}%), buying at the asking-price trend (${area.appreciationListingPct}%).`}
+                </p>
                 <button
                   type="button"
-                  onClick={() => setShowApprNote(!showApprNote)}
-                  className="mt-1.5 text-xs text-teal-700 hover:underline"
+                  onClick={shareResult}
+                  className={`mt-4 min-h-11 rounded-full bg-white px-5 text-sm font-semibold transition hover:bg-stone-100 ${breakEven === null ? 'text-indigo-900' : 'text-teal-900'}`}
                 >
-                  {showApprNote ? 'Hide' : 'Why this range?'}
+                  {shared ? 'Copied. Paste it anywhere' : 'Share this answer'}
                 </button>
-                {showApprNote && (
-                  <div className="mt-1 space-y-1.5 rounded-lg bg-stone-50 px-3 py-2 text-xs leading-relaxed text-stone-500">
-                    <p>
-                      <strong className="text-stone-700">Official records say {CITY_APPRECIATION.officialPct}%.</strong>{' '}
-                      The RBI House Price Index, built from registered sale values, puts Bangalore
-                      at {CITY_APPRECIATION.officialPct}%/yr over the last {CITY_APPRECIATION.years} years
-                      (to {CITY_APPRECIATION.asOf}).{' '}
-                      <SourceLink href={HPI_SOURCE_URL} label="RBI data" title="RBI Database on Indian Economy" />
-                    </p>
-                    <p>
-                      <strong className="text-stone-700">Asking prices say closer to {CITY_APPRECIATION.listingPct}%.</strong>{' '}
-                      Listing-site trends, trimmed for the shift toward pricier new launches,
-                      average {CITY_APPRECIATION.listingPct}% across our areas.
-                    </p>
-                    <p>
-                      Registered values often understate what was really paid, and asking prices
-                      overstate it, so the truth is likely between. We start at the official end.
-                      RBI publishes one figure for the whole city — how {area.name} differs from
-                      the average still comes from listings.
-                    </p>
-                    <p>
-                      <strong className="text-stone-700">{area.name}:</strong> {area.notes}{' '}
-                      <span className="text-stone-400">({area.appConfidence} confidence)</span>
-                    </p>
+              </div>
+
+              <dl className="grid grid-cols-3 gap-2">
+                {[
+                  ['Price', inr(price)],
+                  ['EMI', `${inr(result.emi)}/mo`],
+                  ['Cash upfront', inr(downPayment + result.upfrontCosts)],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-xl bg-white p-3 shadow-sm">
+                    <dt className="text-xs font-medium text-stone-600">{label}</dt>
+                    <dd className="mt-1 text-base font-semibold tabular-nums text-stone-900">{value}</dd>
                   </div>
-                )}
-              </Field>
+                ))}
+              </dl>
 
-              <Field label="Investment return on the money you don't sink into a home">
-                <Num
-                  value={adv.investReturnPct}
-                  step={0.5}
-                  onChange={(v) => setAdv({ ...adv, investReturnPct: v })}
-                  suffix="%/yr"
-                />
-                <div className="mt-2 flex gap-2">
-                  {[
-                    ['FD', FD_RETURN],
-                    ['Mutual funds', EQUITY_RETURN],
-["It isn't saved", 0],
-                  ].map(([label, val]) => (
-                    <button
-                      key={label}
-                      onClick={() => pickInvest(val === EQUITY_RETURN ? 'equity' : val === 0 ? 'spend' : 'fd')}
-                      className={`rounded-full px-3 py-1 text-xs transition ${
-                        (val === 0
-                          ? adv.investFraction === 0 && adv.investReturnPct === FD_RETURN
-                          : adv.investFraction > 0 && adv.investReturnPct === val)
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                      }`}
+              <div className="rounded-2xl bg-white px-5 shadow-sm">
+                <Disclosure
+                  title="Change the numbers"
+                  summary="Size, price, rent and down payment, or a real quote"
+                  open={door === 'flat'}
+                  onToggle={() => setDoor(door === 'flat' ? null : 'flat')}
+                  headingLevel={3}
+                >
+                  <div className="space-y-5">
+                    <Field as="fieldset" label="Size">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="min-w-0 flex-1">
+                          <Segmented label="Flat size" value={bhk} onChange={pickBhk} options={BHK_PRESETS.map((b) => ({ value: b.label, label: b.label }))} />
+                        </div>
+                        <div className="w-32">
+                          <Num label="Size in square feet" value={sqft} onChange={setSqft} step={50} min={200} max={10000} suffix="sqft" />
+                        </div>
+                      </div>
+                    </Field>
+
+                    <Field
+                      label="Price per sqft"
+                      hint={<span className="inline-flex flex-wrap items-center gap-1.5">usual range {inrFull(area.pricePerSqft.low)}–{inrFull(area.pricePerSqft.high)} <ConfBadge level={area.confidence} /></span>}
+                      dirty={priceChanged}
+                      onReset={() => pickTier('mid')}
+                      note="Lower end is an older or resale flat; premium is a top-tier builder or a new launch. Rent moves with it. Have a quote? Type its price here."
                     >
-                      {label} {val > 0 && `${val}%`}
-                    </button>
-                  ))}
-                </div>
-                {adv.investReturnPct > 0 && (
-                  <div className="mt-3">
-                    {adv.investExitTaxPct > 0 ? (
-                      <Field label="Tax on the gains when sold" hint="equity funds">
-                        <Num
-                          value={adv.investExitTaxPct}
-                          step={2.5}
-                          onChange={(v) => setAdv({ ...adv, investExitTaxPct: Math.min(v, 100) })}
-                          suffix="%"
+                      <Num inputRef={priceInput} value={pricePerSqft} onChange={setPricePerSqft} step={100} min={1000} max={100000} suffix="₹/sqft" />
+                      <div className="mt-2">
+                        <Segmented
+                          size="sm"
+                          label="Price tier"
+                          value={TIERS.find(([t]) => area.pricePerSqft[t] === pricePerSqft)?.[0] ?? null}
+                          onChange={pickTier}
+                          options={TIERS.map(([t, l]) => ({ value: t, label: `${l} ${inr(area.pricePerSqft[t])}` }))}
                         />
-                      </Field>
-                    ) : (
-                      <Field
-                        label="Tax on those returns each year"
-                        hint={`${(adv.investReturnPct * (1 - adv.investTaxPct / 100)).toFixed(1)}% after tax`}
-                      >
-                        <Num
-                          value={adv.investTaxPct}
-                          step={5}
-                          onChange={(v) => setAdv({ ...adv, investTaxPct: Math.min(v, 100) })}
-                          suffix="%"
+                      </div>
+                      <p className="mt-2 text-sm text-stone-800">Flat price: <strong className="tabular-nums">{inr(price)}</strong> <span className="text-stone-600">({inrFull(price)})</span></p>
+                    </Field>
+
+                    <Field
+                      label="Monthly rent for the same flat"
+                      hint={`our estimate ${inr(defaultRent(area, bhk))}`}
+                      dirty={rentMonthly !== defaultRent(area, bhk)}
+                      onReset={() => setRentMonthly(defaultRent(area, bhk))}
+                    >
+                      <Num value={rentMonthly} onChange={setRentMonthly} step={1000} min={1000} max={1000000} suffix="₹/mo" />
+                    </Field>
+
+                    <Field label="Down payment" hint={inr(downPayment)}>
+                      <div className="flex items-center gap-3">
+                        <input
+                          type="range" min={10} max={100} step={5} value={downPaymentPct}
+                          aria-label="Down payment" aria-valuetext={`${downPaymentPct}%`}
+                          onChange={(e) => setDownPaymentPct(Number(e.target.value))}
+                          className="h-11 flex-1 accent-teal-700"
+                        />
+                        <span className="w-12 text-right text-sm font-semibold tabular-nums">{downPaymentPct}%</span>
+                      </div>
+                    </Field>
+
+                    {sharingEnabled && (
+                      <div className="space-y-3">
+                        {yourQuote && (
+                          <Field label="Project or building" hint="optional, only if you contribute the quote">
+                            <ProjectPicker value={project} onChange={setProject} />
+                          </Field>
+                        )}
+                        <ShareQuote
+                          key={areaName}
+                          area={areaName}
+                          bhk={bhk}
+                          sqft={sqft}
+                          pricePerSqft={pricePerSqft}
+                          rentMonthly={rentMonthly}
+                          project={project}
+                          priceChanged={priceChanged}
+                          rentChanged={rentChanged}
+                          tierFromPrice={TIERS.map(([t]) => t).find((t) => area.pricePerSqft[t] === pricePerSqft) || null}
+                          areaStats={quoteStats?.areas?.[areaName] || null}
+                          minimumToShow={quoteStats?.minimumToShow ?? 5}
+                          onShared={(res) => {
+                            if (res?.area) setQuoteStats((prev) => ({ ...(prev || {}), areas: { ...(prev?.areas || {}), [areaName]: res.area } }))
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </Disclosure>
+
+                <Disclosure
+                  title="What would change this?"
+                  summary="Where the rent you save goes, and how fast prices grow"
+                  open={door === 'what'}
+                  onToggle={() => setDoor(door === 'what' ? null : 'what')}
+                  headingLevel={3}
+                >
+                  <div className="space-y-6">
+                    <Field as="fieldset" label="Each month, the rent you save would be…">
+                      <Segmented
+                        label="Where the rent you save goes"
+                        value={kind}
+                        onChange={pickInvest}
+                        options={[
+                          { value: 'spend', label: 'Spent' },
+                          { value: 'fd', label: `In an FD (${FD_RETURN}%)` },
+                          { value: 'equity', label: `In equity funds (${EQUITY_RETURN}%)` },
+                        ]}
+                      />
+                      <dl className="mt-3 divide-y divide-stone-100 rounded-xl border border-stone-200 text-sm">
+                        {byInvestment.map((o) => (
+                          <div key={o.kind} className={`flex justify-between gap-3 px-3 py-2.5 ${o.kind === kind ? 'bg-teal-50 font-semibold' : ''}`}>
+                            <dt>{KIND_WORDS[o.kind].short}</dt>
+                            <dd className="tabular-nums">{o.breakEven === null ? `not within ${LIMIT} years` : aboutYears(o.breakEven)}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <p className="mt-2 text-sm leading-relaxed text-stone-700">
+                        An EMI forces you to save; renting leaves it up to you. The FD and equity cases assume every rupee is invested, every month, for years. Most people don't, so we start with it spent.
+                        {equityLimit !== null && <> With equity funds, buying pulls ahead only if they earn under <strong>{equityLimit}% a year</strong>.</>}
+                      </p>
+                    </Field>
+
+                    {kind !== 'spend' && (
+                      <Field label="How much of the saving you'd actually invest" hint={`${adv.investFraction}%`}>
+                        <input
+                          type="range" min={0} max={100} step={5} value={adv.investFraction}
+                          aria-label="Share of the saving you'd invest" aria-valuetext={`${adv.investFraction}%`}
+                          onChange={(e) => setAdv({ ...adv, investFraction: Number(e.target.value) })}
+                          className="h-11 w-full accent-teal-700"
                         />
                       </Field>
                     )}
-                    <p className="mt-1 text-xs text-stone-400">
-                      FD interest is taxed every year at your income-tax slab. Equity-fund
-                      gains are taxed once, when you sell: {MARKET.tax.equityGainsTaxPct}% above
-                      the first {inr(MARKET.tax.equityGainsExemption)}.
-                    </p>
-                  </div>
-                )}
-              </Field>
 
-              <Field
-                label="How much of the monthly savings you'd actually invest"
-                hint={`${adv.investFraction}%`}
-              >
-                <div className="flex items-center gap-3">
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={adv.investFraction}
-                    onChange={(e) => setAdv({ ...adv, investFraction: Number(e.target.value) })}
-                    className="flex-1 accent-indigo-600"
-                  />
-                  <span className="w-12 text-right text-sm font-medium">{adv.investFraction}%</span>
-                </div>
-                <p className="mt-1 text-xs text-stone-400">
-                  An EMI forces you to save. The renter only comes out ahead if they
-                  actually invest the difference — most don't.
-                </p>
-              </Field>
-            </div>
-          </div>
-
-          <div className="rounded-2xl bg-white p-5 shadow-sm">
-            <button
-              onClick={() => setShowCosts(!showCosts)}
-              className="flex w-full items-center justify-between text-sm font-medium text-stone-700 text-left"
-            >
-              <span>
-                Costs, deposit &amp; taxes
-                <span className="block text-xs font-normal text-stone-400">
-                  Discount, security deposit, interiors, GST, exit tax, tax regime
-                </span>
-              </span>
-              <span className="text-stone-400">{showCosts ? '−' : '+'}</span>
-            </button>
-            {showCosts && (
-              <div className="mt-4 space-y-4">
-                <Field label="Discount off the asking price">
-                  <Num
-                    value={adv.priceDiscountPct}
-                    step={5}
-                    onChange={(v) => setAdv({ ...adv, priceDiscountPct: Math.min(v, 90) })}
-                    suffix="%"
-                  />
-                  <p className="mt-1 text-xs text-stone-400">
-                    The price above is an asking price. Registered sale values in Bangalore run
-                    roughly 10–40% lower, though part of that gap is older flats, not bargaining.
-                    Set what you expect to negotiate; leave 0 to use the asking price.
-                  </p>
-                </Field>
-
-                <Field label="Security deposit" hint="set either — they stay linked">
-                  <div className="flex gap-2">
-                    <div className="flex-1">
-                      <Num
-                        value={securityDeposit}
-                        step={25000}
-                        onChange={(v) => setSecurityDeposit(v)}
-                        suffix="₹ total"
-                      />
-                    </div>
-                    <div className="w-28">
-                      <Num
-                        value={rentMonthly > 0 ? Math.round(securityDeposit / rentMonthly) : 0}
-                        step={1}
-                        onChange={(v) => setSecurityDeposit(v * rentMonthly)}
-                        suffix="months"
-                      />
-                    </div>
-                  </div>
-                  <p className="mt-1 text-xs text-stone-400">
-                    Refundable, but sits idle earning nothing while you rent — the lost returns
-                    are a real cost. Landlords quote a number, so set the amount directly or in
-                    months of rent.
-                  </p>
-                </Field>
-
-                <Field label="Property type" hint={adv.propertyType === 'under-construction' ? `+${inr(price * MARKET.cost.gstPct.underConstruction / 100)} GST` : 'no GST'}>
-                  <div className="flex gap-2">
-                    {[
-                      ['ready', 'Ready / resale'],
-                      ['under-construction', 'Under-construction'],
-                    ].map(([val, label]) => (
-                      <button
-                        key={val}
-                        onClick={() => setAdv({ ...adv, propertyType: val })}
-                        className={`flex-1 rounded-lg px-3 py-2 text-sm transition ${
-                          adv.propertyType === val
-                            ? 'bg-teal-700 text-white'
-                            : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-1 text-xs text-stone-400">
-                    Under-construction flats attract 5% GST (1% for affordable housing).
-                    Ready-to-move and resale have none.
-                  </p>
-                </Field>
-
-                <Field label="Interiors budget" hint="set either — they stay linked">
-                  <div className="flex gap-2">
-                    <div className="flex-1">
-                      <Num
-                        value={adv.interiorsBudget}
-                        step={50000}
-                        onChange={(v) => setAdv({ ...adv, interiorsBudget: v })}
-                        suffix="₹ total"
-                      />
-                    </div>
-                    <div className="w-28">
-                      <Num
-                        value={Math.round(adv.interiorsBudget / sqft)}
-                        step={250}
-                        onChange={(v) => setAdv({ ...adv, interiorsBudget: v * sqft })}
-                        suffix="₹/sqft"
-                      />
-                    </div>
-                  </div>
-                  <p className="mt-1 text-xs text-stone-400">
-                    A new flat needs interiors (kitchen, wardrobes, fixtures) before it's
-                    livable — a cost the renter skips. We start at about 10% of the flat's
-                    price, a common rule of thumb; put in your own budget if you have one.
-                  </p>
-                </Field>
-
-                <Field label="Count the tax on cashing out?">
-                  <div className="flex gap-2">
-                    {[
-                      [true, 'Yes'],
-                      [false, 'No'],
-                    ].map(([val, label]) => (
-                      <button
-                        key={label}
-                        onClick={() => setAdv({ ...adv, countExitTax: val })}
-                        className={`flex-1 rounded-lg px-3 py-2 text-sm transition ${
-                          adv.countExitTax === val
-                            ? 'bg-teal-700 text-white'
-                            : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-1 text-xs text-stone-400">
-                    Net worth is compared as if each side cashed out: the home is sold and
-                    the gain taxed at {MARKET.tax.propertyGainsTaxPct}%, and equity-fund gains
-                    are taxed at {MARKET.tax.equityGainsTaxPct}%.
-                  </p>
-                  {adv.countExitTax && (
-                    <label className="mt-2 flex items-start gap-2 text-xs text-stone-600">
-                      <input
-                        type="checkbox"
-                        checked={adv.reinvestInHome}
-                        onChange={(e) => setAdv({ ...adv, reinvestInHome: e.target.checked })}
-                        className="mt-0.5 accent-teal-700"
-                      />
-                      <span>
-                        I'd put the sale money into another home — that exempts the home-sale
-                        gain from tax.
-                      </span>
-                    </label>
-                  )}
-                </Field>
-
-                <Field label="Which tax regime are you on?">
-                  <div className="flex gap-2">
-                    {[
-                      [true, 'Old regime'],
-                      [false, 'New regime'],
-                    ].map(([val, label]) => (
-                      <button
-                        key={label}
-                        onClick={() => setAdv({ ...adv, claimTaxBenefit: val })}
-                        className={`flex-1 rounded-lg px-3 py-2 text-sm transition ${
-                          adv.claimTaxBenefit === val
-                            ? 'bg-teal-700 text-white'
-                            : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-1 text-xs text-stone-400">
-                    The old regime gives each side a tax break: a buyer deducts up to ₹2L/yr
-                    of home-loan interest (Section 24b), and a renter gets the HRA exemption.
-                    The new regime gives neither. Most salaried people are on the new regime
-                    unless they actively claim deductions. (80C principal is excluded —
-                    usually already used up.)
-                  </p>
-                </Field>
-
-                <Field label="Your income-tax slab">
-                  <Num value={adv.marginalTaxPct} step={5} onChange={setSlab} suffix="%" />
-                </Field>
-
-                {adv.claimTaxBenefit && (
-                  <Field label="Basic salary" hint="for the renter's HRA exemption">
-                    <Num
-                      value={adv.basicSalaryAnnual}
-                      step={50000}
-                      onChange={(v) => setAdv({ ...adv, basicSalaryAnnual: v })}
-                      suffix="₹/yr"
-                    />
-                    <p className="mt-1 text-xs text-stone-400">
-                      HRA exemption is the least of HRA received, rent minus 10% of basic, and
-                      {' '}{MARKET.tax.hraCapPctOfBasic}% of basic. We assume your HRA equals that
-                      {' '}{MARKET.tax.hraCapPctOfBasic}% and hold basic flat. The default is a guess — use
-                      the basic pay on your payslip. Set 0 if you get no HRA.
-                    </p>
-                  </Field>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="rounded-2xl bg-white p-5 shadow-sm">
-            <button
-              onClick={() => setShowAdv(!showAdv)}
-              className="flex w-full items-center justify-between text-sm font-medium text-stone-700 text-left"
-            >
-              <span>
-                Loan &amp; other assumptions
-                <span className="block text-xs font-normal text-stone-400">
-                  Loan rate and tenure, rent and upkeep inflation, stamp duty, selling cost
-                </span>
-              </span>
-              <span className="text-stone-400">{showAdv ? '−' : '+'}</span>
-            </button>
-            {showAdv && (
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                {[
-                  ['loanRatePct', 'Loan rate %', 0.1],
-                  ['tenureYears', 'Loan tenure (yrs)', 1],
-                  ['rentInflationPct', 'Rent inflation %/yr', 0.5],
-                  ['costInflationPct', 'Upkeep inflation %/yr', 0.5],
-                  ['stampDutyPct', 'Stamp duty %', 0.1],
-                  ['registrationPct', 'Registration %', 0.1],
-                  ['maintenanceMonthly', 'Maintenance ₹/mo', 500],
-                  ['propertyTaxAnnual', 'Property tax ₹/yr', 1000],
-                  ['sellingCostPct', 'Selling cost %', 0.5],
-                ].map(([key, label, step]) => (
-                  <Field key={key} label={label}>
-                    <Num
-                      value={adv[key]}
-                      step={step}
-                      onChange={(v) => setAdv({ ...adv, [key]: v })}
-                    />
-                  </Field>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* results */}
-        <div className="min-w-0 space-y-4">
-          <div
-            className={`rounded-2xl p-6 text-white shadow-sm ${
-              breakEven !== null && breakEven <= adv.horizonYears ? 'bg-teal-700' : 'bg-indigo-700'
-            }`}
-          >
-            <div className="text-sm uppercase tracking-wide opacity-80">On your assumptions</div>
-            <div className="mt-1 text-3xl font-bold leading-tight sm:text-4xl">
-              {breakEven === null
-                ? `Buying doesn't pull ahead within ${BREAK_EVEN_LIMIT_YEARS} years`
-                : breakEven < 0.5
-                ? 'Buying is ahead almost at once'
-                : `Buying pulls ahead after ${years(breakEven)}`}
-            </div>
-            <div className="mt-2 opacity-90">
-              {breakEven === null
-                ? `Renting leaves you richer for at least ${BREAK_EVEN_LIMIT_YEARS} years. We don't project further than that.`
-                : `That is around ${breakEvenYear}. Leave before then and renting would have left you richer.`}
-            </div>
-            <div className="mt-1 text-sm opacity-90">
-              After {adv.horizonYears} years, {verdictBuy ? 'buying' : 'renting'} is ahead by{' '}
-              <strong>{inr(result.margin)}</strong>.
-            </div>
-            <button
-              type="button"
-              onClick={shareResult}
-              className="mt-3 rounded-full bg-white/15 px-4 py-1.5 text-sm font-medium transition hover:bg-white/25"
-            >
-              {shared ? '✓ Copied — paste it anywhere' : 'Share this result'}
-            </button>
-            {(
-              <div className="mt-4 rounded-xl bg-white/10 p-3 text-sm">
-                <div className="mb-2 text-xs uppercase tracking-wide opacity-80">
-                  {investmentDecides
-                    ? 'It depends on where your spare money goes'
-                    : 'Much the same wherever your spare money goes'}
-                </div>
-                <div className="space-y-1.5">
-                  {byInvestment.map((o) => (
-                    <button
-                      key={o.kind}
-                      type="button"
-                      onClick={() => pickInvest(o.kind)}
-                      className={`flex w-full flex-wrap items-baseline justify-between gap-x-3 rounded-lg px-2.5 py-1.5 text-left transition ${
-                        o.active ? 'bg-white/20' : 'hover:bg-white/10'
-                      }`}
+                    <Field
+                      as="fieldset"
+                      label="House prices grow at…"
+                      hint={<span className="inline-flex flex-wrap items-center gap-1.5">{areaName}: likely {area.appreciationPct}–{area.appreciationListingPct}% a year <ConfBadge level={area.appConfidence} /></span>}
+                      dirty={adv.appreciationPct !== area.appreciationPct}
+                      onReset={() => setAdv({ ...adv, appreciationPct: area.appreciationPct })}
                     >
-                      <span>{o.label}</span>
-                      <span>
-                        {o.breakEven === null
-                          ? <>buying <strong>not ahead within {BREAK_EVEN_LIMIT_YEARS} yrs</strong></>
-                          : <>buying ahead after <strong>{years(o.breakEven)}</strong></>}
-                      </span>
+                      <Segmented
+                        size="sm"
+                        label="House-price growth"
+                        value={adv.appreciationPct === area.appreciationPct ? 'low' : adv.appreciationPct === area.appreciationListingPct ? 'high' : null}
+                        onChange={(v) => setAdv({ ...adv, appreciationPct: v === 'low' ? area.appreciationPct : area.appreciationListingPct })}
+                        options={[
+                          { value: 'low', label: `Official rate ${area.appreciationPct}%` },
+                          { value: 'high', label: `Asking-price trend ${area.appreciationListingPct}%` },
+                        ]}
+                      />
+                      <div className="mt-2 w-40">
+                        <Num label="Your own growth rate, % a year" value={adv.appreciationPct} step={0.5} max={30} onChange={(v) => setAdv({ ...adv, appreciationPct: v })} suffix="%/yr" />
+                      </div>
+                      <button
+                        type="button"
+                        aria-expanded={showApprNote}
+                        aria-controls="appr-note"
+                        onClick={() => setShowApprNote(!showApprNote)}
+                        className="mt-2 min-h-11 text-sm font-semibold text-teal-800 underline decoration-dotted underline-offset-2"
+                      >
+                        Why this range?
+                      </button>
+                      <div id="appr-note" hidden={!showApprNote} className="mt-1 max-w-prose space-y-2 rounded-xl bg-stone-100 px-4 py-3 text-sm leading-relaxed text-stone-700">
+                        <p><strong className="text-stone-900">Official records say {CITY_APPRECIATION.officialPct}%.</strong> The RBI House Price Index, built from registered sale values, puts Bangalore at {CITY_APPRECIATION.officialPct}% a year over the last {CITY_APPRECIATION.years} years (to {CITY_APPRECIATION.asOf}). <SourceLink href={HPI_SOURCE_URL}>RBI release</SourceLink></p>
+                        <p><strong className="text-stone-900">Asking prices say closer to {CITY_APPRECIATION.listingPct}%.</strong> Listing-site trends, trimmed for the shift toward pricier new launches, average {CITY_APPRECIATION.listingPct}% across our areas.</p>
+                        <p>Registered values often understate what was paid and asking prices overstate it, so the truth is likely between. We start at the official end. RBI publishes one figure for the whole city; how {areaName} differs still comes from listings.</p>
+                        <p><strong className="text-stone-900">{areaName}:</strong> {area.notes}</p>
+                      </div>
+                    </Field>
+
+                    <p className="rounded-xl bg-stone-100 px-4 py-3 text-sm leading-relaxed text-stone-800">
+                      {tipping === null
+                        ? `Even at 30% a year growth, renting still comes out ahead here over ${adv.horizonYears} years.`
+                        : tipping <= 0
+                        ? `Over ${adv.horizonYears} years, buying wins at any positive growth rate.`
+                        : <>Over {adv.horizonYears} years, buying wins if prices grow faster than <strong>{tipping.toFixed(1)}% a year</strong>. You've assumed {adv.appreciationPct}%.</>}
+                    </p>
+                  </div>
+                </Disclosure>
+                <div className="border-t border-stone-200" />
+              </div>
+            </div>
+
+            <div className="min-w-0 space-y-4">
+              <NetWorth result={result} breakEven={breakEven} horizonYears={adv.horizonYears} onHorizon={(v) => setAdv({ ...adv, horizonYears: v })} />
+
+              <div className="rounded-2xl bg-white px-5 shadow-sm">
+                <Disclosure title="Costs, deposit and taxes" summary="Discount, deposit, GST, interiors, exit tax, tax regime" open={panel === 'costs'} onToggle={() => setPanel(panel === 'costs' ? null : 'costs')}>
+                  <CostsFields adv={adv} setAdv={setAdv} price={price} sqft={sqft} rentMonthly={rentMonthly} securityDeposit={securityDeposit} setSecurityDeposit={setSecurityDeposit} setSlab={setSlab} />
+                </Disclosure>
+                <Disclosure title="Loan and other assumptions" summary="Loan rate and tenure, rent and upkeep rises, stamp duty, selling cost" open={panel === 'loan'} onToggle={() => setPanel(panel === 'loan' ? null : 'loan')}>
+                  <LoanFields adv={adv} setAdv={setAdv} />
+                </Disclosure>
+                <Disclosure title="Investment return and tax" summary="For the FD and equity cases" open={panel === 'invest'} onToggle={() => setPanel(panel === 'invest' ? null : 'invest')}>
+                  <InvestTaxFields adv={adv} setAdv={setAdv} />
+                </Disclosure>
+                <div className="flex flex-wrap items-center gap-3 border-t border-stone-200 py-3">
+                  {undo ? (
+                    <p role="status" className="text-sm text-stone-800">
+                      Back to our estimates for {areaName}.{' '}
+                      <button type="button" onClick={undoReset} className="min-h-11 font-semibold text-teal-800 underline decoration-dotted underline-offset-2">Undo</button>
+                    </p>
+                  ) : (
+                    <button type="button" onClick={resetAll} className="min-h-11 text-sm font-semibold text-stone-800 underline decoration-dotted underline-offset-2">
+                      Reset {areaName} to our estimates
                     </button>
-                  ))}
-                </div>
-                <p className="mt-2 text-xs leading-relaxed opacity-85">
-                  {equityLimit !== null && (
-                    <>
-                      With equity funds, buying pulls ahead only if they earn less than{' '}
-                      <strong>{equityLimit}% a year</strong>; above that, renting and investing
-                      stays ahead.{' '}
-                    </>
                   )}
-                  The first two rows assume you invest every rupee of the monthly saving, every
-                  month, for years. Most people don't. The third row is what happens then: the
-                  upfront money still sits in a fixed deposit, but the monthly difference gets spent.
-                </p>
-              </div>
-            )}
-            <div className="mt-3 space-y-2 border-t border-white/20 pt-3 text-sm opacity-90">
-              <div>
-                {rangeVerdicts.low === rangeVerdicts.high ? (
-                  <>
-                    Over {adv.horizonYears} years, {rangeVerdicts.low === 'buy' ? 'buying' : 'renting'} wins
-                    across the whole likely range of appreciation for {area.name}{' '}
-                    ({area.appreciationPct}–{area.appreciationListingPct}%).
-                  </>
-                ) : (
-                  <>
-                    <strong>This one is close.</strong> Renting wins at the official rate
-                    ({area.appreciationPct}%), buying wins at the asking-price trend
-                    ({area.appreciationListingPct}%).
-                  </>
-                )}
-              </div>
-              <div>
-                {tippingAppreciation === null ? (
-                  <>Even at 30%/yr appreciation, renting still comes out ahead here.</>
-                ) : tippingAppreciation <= 0 ? (
-                  <>Buying wins at any positive appreciation rate.</>
-                ) : (
-                  <>
-                    Over {adv.horizonYears} years, buying wins if appreciation beats{' '}
-                    <strong>{tippingAppreciation.toFixed(1)}%/yr</strong>
-                    {' '}— you've assumed {adv.appreciationPct}%.
-                  </>
-                )}
+                </div>
               </div>
             </div>
           </div>
+        </section>
+      )}
 
-          <div className="grid grid-cols-3 gap-2 sm:gap-4">
-            {[
-              ['EMI', inr(result.emi) + '/mo'],
-              ['Cash needed upfront', inr(downPayment + result.upfrontCosts)],
-              [`Ahead after ${adv.horizonYears} yrs`, `${verdictBuy ? 'Buying' : 'Renting'} +${inr(result.margin)}`],
-            ].map(([label, value]) => (
-              <div key={label} className="rounded-2xl bg-white p-3 sm:p-4 shadow-sm">
-                <div className="text-[11px] uppercase tracking-wide text-stone-400 sm:text-xs">{label}</div>
-                <div className="mt-1 text-sm font-semibold sm:text-lg">{value}</div>
-              </div>
-            ))}
-          </div>
+      <Explore rows={compareRows} kind={kind} onPick={(name) => openArea(name)} open={explore} setOpen={setExplore} />
 
-          <div className="rounded-2xl bg-white p-5 shadow-sm">
-            <div className="mb-3 text-sm font-medium text-stone-700">
-              Net worth over {adv.horizonYears} years
-            </div>
-            <ResponsiveContainer width="100%" height={320}>
-              <LineChart data={result.series} margin={{ left: 8, right: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
-                <XAxis dataKey="year" tickFormatter={(y) => `${y}y`} stroke="#a8a29e" fontSize={12} />
-                <YAxis tickFormatter={inr} stroke="#a8a29e" fontSize={12} width={70} />
-                <Tooltip formatter={(v) => inr(v)} labelFormatter={(y) => `Year ${y}`} />
-                <Legend />
-                {breakEven !== null && breakEven > 0 && breakEven <= adv.horizonYears && (
-                  <ReferenceLine x={Math.round(breakEven)} stroke="#a8a29e" strokeDasharray="4 4" />
-                )}
-                <Line type="monotone" dataKey="buyNetWorth" name="Buy" stroke="#0f766e" strokeWidth={2} dot={false} />
-                <Line type="monotone" dataKey="rentNetWorth" name="Rent" stroke="#4338ca" strokeWidth={2} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
+      <footer className="mt-10 text-sm text-stone-700">
+        Arithmetic, not advice. Built by Coder Kuttappan; the code and the quotes dataset are open.
+      </footer>
 
-            <div className="mt-3 border-t border-stone-100 pt-3">
-              <div className="flex items-center gap-3">
-                <span className="whitespace-nowrap text-sm text-stone-600">Compare over</span>
-                <input
-                  type="range"
-                  min={3}
-                  max={BREAK_EVEN_LIMIT_YEARS}
-                  step={1}
-                  value={adv.horizonYears}
-                  onChange={(e) => setAdv({ ...adv, horizonYears: Number(e.target.value) })}
-                  className="flex-1 accent-teal-700"
-                />
-                <span className="w-16 text-right text-sm font-medium">{adv.horizonYears} yrs</span>
-              </div>
-              {breakEven !== null && breakEven > adv.horizonYears && (
-                <p className="mt-2 text-xs text-stone-400">
-                  Buying breaks even at year {Math.round(breakEven)} ({breakEvenYear}) — beyond the
-                  window shown. Drag right to see the crossover.
-                </p>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-2xl bg-white p-5 shadow-sm">
-            <button
-              onClick={() => setShowMethod(!showMethod)}
-              className="flex w-full items-center justify-between text-sm font-medium text-stone-700"
-            >
-              How we got these numbers
-              <span className="text-stone-400">{showMethod ? '−' : '+'}</span>
-            </button>
-            {showMethod && (
-              <div className="mt-4 space-y-3 text-xs leading-relaxed text-stone-500">
-                <p>
-                  <strong className="text-stone-700">The math is exact.</strong> EMI,
-                  amortization, stamp duty (5% + cess) and registration (2%, doubled from
-                  1% in Aug 2025) are Karnataka government rates and standard loan formulas.
-                </p>
-                <p>
-                  <strong className="text-stone-700">Prices</strong> come from listing
-                  portals and public market reports, which run 10–30% above
-                  registered transaction values. The mid leans toward a realistic deal
-                  price but still carries listing bias. Use <em>Discount off the asking
-                  price</em> to model what you expect to actually pay.
-                </p>
-                <p>
-                  <strong className="text-stone-700">Appreciation is a range, not a number.</strong>{' '}
-                  The low end is official: the RBI House Price Index, built from registered
-                  sale values, puts Bangalore at {CITY_APPRECIATION.officialPct}%/yr over the
-                  last {CITY_APPRECIATION.years} years (to {CITY_APPRECIATION.asOf}). The high
-                  end comes from ~10 years of listing-site price trends, trimmed by about 3
-                  points for the shift toward pricier new launches; that averages{' '}
-                  {CITY_APPRECIATION.listingPct}% across our areas. Registered values tend to
-                  understate real prices and asking prices overstate them, so the truth is
-                  likely between. The calculator starts at the official end.
-                </p>
-                <p>
-                  <strong className="text-stone-700">Only the city average is official.</strong>{' '}
-                  RBI publishes nothing below city level, so how one area differs from another
-                  still rests on listing trends, adjusted for new supply and how stretched
-                  prices already are. The confidence badge tells you how much to trust each
-                  area — and the verdict card shows the rate where the answer flips, so you
-                  don't have to trust our estimate at all.
-                </p>
-                <p>
-                  <strong className="text-stone-700">The past is not a forecast.</strong> In the
-                  official series Bangalore grew faster before 2020 than after it. A
-                  10-year average smooths that out; it does not predict the next ten.
-                </p>
-                <p>
-                  <strong className="text-stone-700">Rents</strong> are set for the same kind
-                  of flat the price describes — a recently-built apartment in a gated complex,
-                  not an older standalone building — by applying a realistic rental yield to the
-                  price. So the buy and rent sides compare the <em>same</em> home, instead of
-                  pricing a new flat against the rent of an old one.
-                </p>
-                <p>
-                  <strong className="text-stone-700">Costs &amp; tax are modelled.</strong> GST on
-                  under-construction flats, interiors, and maintenance and property tax that
-                  rise each year are all in — adjust them under <em>Costs &amp; taxes</em> and{' '}
-                  <em>Assumptions</em>.
-                </p>
-                <p>
-                  <strong className="text-stone-700">Tax is applied to both sides.</strong> Under
-                  the old regime the buyer gets the Section 24b interest deduction and the
-                  renter gets the HRA exemption; under the new regime neither does. Interest
-                  on savings parked in an FD is taxed at your slab every year, whichever side
-                  is doing the saving. Net worth is compared after cashing out: the home-sale
-                  gain and equity-fund gains are each taxed at {MARKET.tax.propertyGainsTaxPct}%.
-                </p>
-                <p className="text-stone-400">
-                  This is arithmetic, not advice. It assumes the renter actually invests the
-                  difference (the slider lets you dial in how much they really would). Area data
-                  as of {DATA_ASOF}. Override any default with a real quote for your own decision.
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="rounded-2xl bg-white p-5 shadow-sm">
-            <button
-              onClick={() => setShowLeftOut(!showLeftOut)}
-              className="flex w-full items-center justify-between text-sm font-medium text-stone-700"
-            >
-              What this leaves out
-              <span className="text-stone-400">{showLeftOut ? '−' : '+'}</span>
-            </button>
-            {showLeftOut && (
-              <ul className="mt-4 space-y-2 text-xs leading-relaxed text-stone-500">
-                <li>
-                  <strong className="text-stone-700">The risk of a bad year to sell.</strong>{' '}
-                  Appreciation and returns are smooth averages — no crashes or booms. The real
-                  danger, a downturn the year you need to sell, isn't modelled yet.
-                </li>
-                <li>
-                  <strong className="text-stone-700">Selling isn't instant or free.</strong> We
-                  assume you can sell at market value any time; property is illiquid and can take
-                  months, and the 2% selling cost is on the light side.
-                </li>
-                <li>
-                  <strong className="text-stone-700">The interest rate never moves.</strong> Real
-                  home loans float — a rate rise would raise your EMI and shift the verdict.
-                </li>
-                <li>
-                  <strong className="text-stone-700">Cess, surcharge and tax harvesting.</strong>{' '}
-                  Tax rates are the headline ones. The 4% cess and any surcharge are left out,
-                  and so is selling a little equity each year to use the tax-free allowance.
-                </li>
-                <li>
-                  <strong className="text-stone-700">Anything beyond 25 years.</strong> We stop
-                  there: a projection further out rests on assumptions nobody can stand behind, such
-                  as rent and prices drifting apart forever.
-                </li>
-                <li>
-                  <strong className="text-stone-700">Your salary never moves.</strong> The HRA
-                  estimate holds basic pay flat and assumes HRA is a standard share of it.
-                </li>
-                <li>
-                  <strong className="text-stone-700">The non-financial stuff.</strong> Security,
-                  the freedom to move, not dealing with a landlord — none of that shows up in a
-                  net-worth number.
-                </li>
-                <li>
-                  <strong className="text-stone-700">Renting it out.</strong> This compares buying
-                  to live in vs renting to live in — not buying as an investment to let.
-                </li>
-                <li className="text-stone-400">
-                  We're adding these one by one. Each is a known gap, owned on purpose — not a
-                  thing we hope you don't notice.
-                </li>
-              </ul>
-            )}
-          </div>
-        </div>
-      </div>
+      {open && !answerVisible && (
+        <button
+          type="button"
+          onClick={() => answerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+          className={`fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 px-4 pt-3 text-left text-white shadow-[0_-4px_16px_rgba(28,25,23,0.18)] lg:hidden ${breakEven === null ? 'bg-indigo-800' : 'bg-teal-800'}`}
+          style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
+        >
+          <span className="min-w-0">
+            <span className="block truncate text-xs text-white/90">{areaName}, {bhk}{yourQuote ? ', your quote' : ''}</span>
+            <span className="block truncate text-base font-semibold">{headline}</span>
+          </span>
+          <span className="shrink-0 text-sm font-semibold underline underline-offset-2">See answer</span>
+        </button>
+      )}
     </div>
   )
 }
