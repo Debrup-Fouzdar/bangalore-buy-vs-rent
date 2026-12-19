@@ -34,14 +34,14 @@ export default function MapPanel({ rows, kind, selected, onPick }) {
     <section aria-labelledby="map-title" className="rounded-2xl bg-white p-4 shadow-sm">
       <h2 id="map-title" className="text-base font-semibold text-stone-900">Years until buying pulls ahead, by area</h2>
       <p className="mt-1 text-sm text-stone-700">{KIND_WORDS[kind].if[0].toUpperCase() + KIND_WORDS[kind].if.slice(1)}. Tap an area to open it.</p>
-      <ul className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-700" aria-label="Key">
+      <ul className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-700" aria-label="Key, in years">
+        <li className="font-medium">Years:</li>
         {[...STEPS, NEVER].map((s) => (
-          <li key={s.label} className="inline-flex items-center gap-1">
+          <li key={s.label} className="inline-flex items-center gap-1 whitespace-nowrap">
             <span aria-hidden="true" className="inline-block h-3 w-3 rounded-sm ring-1 ring-inset ring-stone-900/10" style={{ background: s.hex }} />
             {s.label}
           </li>
         ))}
-        <li>years</li>
       </ul>
       <div className="mt-3">
         {mapData === false ? (

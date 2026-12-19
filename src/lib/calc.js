@@ -224,14 +224,14 @@ export function findBreakEven(inputs, maxYears = BREAK_EVEN_LIMIT_YEARS) {
 //   - a % number: buying wins above this rate
 //   - 0: buying already wins even at 0% appreciation
 //   - null: renting still wins at the top of the search range (hi)
-export function appreciationTippingPoint(inputs, lo = 0, hi = 30) {
+export function appreciationTippingPoint(inputs, lo = 0, hi = 30, steps = 40) {
   const gapAt = (pct) => {
     const r = simulate({ ...inputs, appreciationPct: pct })
     return r.buyNetWorthAtHorizon - r.rentNetWorthAtHorizon
   }
   if (gapAt(lo) >= 0) return lo
   if (gapAt(hi) < 0) return null
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < steps; i++) {
     const mid = (lo + hi) / 2
     if (gapAt(mid) >= 0) hi = mid
     else lo = mid

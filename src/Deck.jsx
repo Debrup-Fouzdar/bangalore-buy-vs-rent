@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { halfYears, inr } from './lib/format'
+import { halfYears, inr, inrFull } from './lib/format'
 import { BREAK_EVEN_LIMIT_YEARS as LIMIT } from './lib/calc'
-import { Arrow, ConfBadge, Select } from './ui'
+import { Arrow, Select } from './ui'
 import { KIND_WORDS, otherKind } from './lib/kinds'
 
 // the scroll position that shows card c: centred on a phone, left-aligned on
@@ -12,15 +12,25 @@ function anchor(track, c) {
   return c.offsetLeft - (track.clientWidth - c.offsetWidth) / 2
 }
 
+// does the answer survive slower price growth? One line per card.
+function flipLine(t, assumed, horizon) {
+  if (t === undefined) return null
+  if (t === null) return `Over ${horizon} years, renting stays ahead even with fast price growth.`
+  if (t <= 0) return `Over ${horizon} years, holds even if prices don't grow at all.`
+  if (assumed >= t) return `Over ${horizon} years, holds unless prices grow under ${t.toFixed(1)}% a year.`
+  return `Close call: over ${horizon} years, buying needs prices to grow over ${t.toFixed(1)}% a year.`
+}
+
 const yearsBig = (be) => (be === null ? `${LIMIT}+` : halfYears(be))
 
 // One answer card per area, fastest first. Native scroll-snap does the
 // swiping; the arrow buttons and the area picker do the same for a mouse or
 // keyboard.
-export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen, onMap, onQuote, mapOpen }) {
+export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen, onMap, onQuote, mapOpen, flipAt, horizonYears }) {
   const track = useRef(null)
   const cards = useRef({})
   const fromScroll = useRef(null) // the area the user scrolled to, so we don't scroll back at them
+  const moving = useRef(false) // true while we scroll the deck ourselves
   const [index, setIndex] = useState(() => Math.max(0, rows.findIndex((r) => r.name === current)))
   const alt = otherKind(kind)
 
@@ -30,6 +40,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
     if (!el) return
     let frame = 0
     const onScroll = () => {
+      if (moving.current) return // a scroll we started; it passes other cards on the way
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
         let best = 0
@@ -61,9 +72,29 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
     const target = anchor(el, c)
     if (Math.abs(el.scrollLeft - target) > 4) {
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      moving.current = true
       el.scrollTo({ left: target, behavior: reduce ? 'auto' : 'smooth' })
+      // release once the scroll settles (scrollend where supported, a timer otherwise)
+      const done = () => { moving.current = false; el.removeEventListener('scrollend', done) }
+      el.addEventListener('scrollend', done)
+      setTimeout(done, reduce ? 50 : 900)
     }
   }, [current, rows])
+
+  // a resize moves the snap points; put the current card back in place
+  useEffect(() => {
+    const el = track.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => {
+      const c = cards.current[current]
+      if (!c) return
+      moving.current = true
+      el.scrollTo({ left: anchor(el, c), behavior: 'auto' })
+      requestAnimationFrame(() => { moving.current = false })
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [current])
 
   const go = (step) => {
     const next = rows[Math.min(Math.max(index + step, 0), rows.length - 1)]
@@ -119,11 +150,11 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
                   <dd className="font-semibold tabular-nums">{inr(r.pricePerSqft * sqft)}</dd>
                 </div>
                 <div className="flex justify-between gap-3 py-2">
-                  <dt className="text-stone-600">Rent for the same flat</dt>
-                  <dd className="font-semibold tabular-nums">{inr(r.rentMonthly)}/mo</dd>
+                  <dt className="text-stone-600">EMI</dt>
+                  <dd className="font-semibold tabular-nums">{inrFull(r.emi)}/mo</dd>
                 </div>
               </dl>
-              <div className="mt-3"><ConfBadge level={r.confidence} what="confidence in prices" /></div>
+              <p className="mt-3 text-sm text-stone-700">{flipLine(flipAt?.[r.name], r.appreciationPct, horizonYears)}</p>
               <button
                 type="button"
                 onClick={() => onOpen(r.name)}

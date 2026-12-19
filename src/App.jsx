@@ -6,7 +6,7 @@ import { HPI_SOURCE_URL, hpiStatus } from './data/hpi'
 import { MARKET } from './markets/india'
 import {
   defaultRent, defaultsFor, sizeCosts, defaultInteriors, toSimInputs, dealPrice,
-  investOption, compareAreas, equityThreshold, INVEST_KINDS, FD_RETURN, EQUITY_RETURN,
+  investOption, compareAreas, equityThreshold, areaScenario, INVEST_KINDS, FD_RETURN, EQUITY_RETURN,
 } from './lib/scenario'
 import { readLink, writeLink, investKind } from './lib/link'
 import Deck from './Deck'
@@ -229,6 +229,11 @@ export default function App() {
 
   const compareRows = useMemo(() => compareAreas(scenario, simulate, findBreakEven), [scenario])
   const deckRows = [...compareRows].sort(byKind(kind))
+  // per area: the house-price growth at which its answer would flip, over the
+  // chosen horizon (a short search; the cards show it to one decimal)
+  const flipAt = useMemo(() => Object.fromEntries(compareRows.map((r) => [
+    r.name, appreciationTippingPoint(toSimInputs(areaScenario(scenario, r.name)), 0, 30, 14),
+  ])), [compareRows, scenario])
   const city = cityAnswer(compareRows, kind)
 
   const verdictAt = (pct) => simulate({ ...simInputs, appreciationPct: pct }).verdict
@@ -303,7 +308,9 @@ export default function App() {
             kind={kind}
             bhk={bhk}
             sqft={sqft}
-            current={deckArea ?? deckRows[0].name}
+            current={open ? areaName : (deckArea ?? deckRows[0].name)}
+            flipAt={flipAt}
+            horizonYears={adv.horizonYears}
             onCentre={onCentre}
             onOpen={(name) => openArea(name)}
             onMap={() => setMapOpen(!mapOpen)}
@@ -369,7 +376,7 @@ export default function App() {
               <dl className="grid grid-cols-3 gap-2">
                 {[
                   ['Price', inr(price)],
-                  ['EMI', `${inr(result.emi)}/mo`],
+                  ['EMI', `${inrFull(result.emi)}/mo`],
                   ['Cash upfront', inr(downPayment + result.upfrontCosts)],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-xl bg-white p-3 shadow-sm">
@@ -488,9 +495,9 @@ export default function App() {
                           { value: 'equity', label: `Equity ${EQUITY_RETURN}%` },
                         ]}
                       />
-                      <dl className="mt-3 divide-y divide-stone-100 rounded-xl border border-stone-200 text-sm">
+                      <dl className="mt-3 divide-y divide-stone-200 border-y border-stone-200 text-sm">
                         {byInvestment.map((o) => (
-                          <div key={o.kind} className={`flex justify-between gap-3 px-3 py-2.5 ${o.kind === kind ? 'bg-teal-50 font-semibold' : ''}`}>
+                          <div key={o.kind} className={`flex justify-between gap-3 py-2.5 ${o.kind === kind ? 'font-semibold text-teal-900' : ''}`}>
                             <dt>{KIND_WORDS[o.kind].short}</dt>
                             <dd className="tabular-nums">{o.breakEven === null ? `not within ${LIMIT} years` : aboutYears(o.breakEven)}</dd>
                           </div>
@@ -550,7 +557,7 @@ export default function App() {
                       </div>
                     </Field>
 
-                    <p className="rounded-xl bg-stone-100 px-4 py-3 text-sm leading-relaxed text-stone-800">
+                    <p className="text-sm leading-relaxed text-stone-800">
                       {tipping === null
                         ? `Even at 30% a year growth, renting still comes out ahead here over ${adv.horizonYears} years.`
                         : tipping <= 0
@@ -566,7 +573,7 @@ export default function App() {
             <div className="min-w-0 space-y-4">
               <NetWorth result={result} breakEven={breakEven} horizonYears={adv.horizonYears} onHorizon={(v) => setAdv({ ...adv, horizonYears: v })} />
 
-              <div className="rounded-2xl bg-white px-5 shadow-sm">
+              <div>
                 <Disclosure title="Costs, deposit and taxes" summary="Discount, deposit, GST, interiors, exit tax, tax regime" open={panel === 'costs'} onToggle={() => setPanel(panel === 'costs' ? null : 'costs')}>
                   <CostsFields adv={adv} setAdv={setAdv} price={price} sqft={sqft} rentMonthly={rentMonthly} securityDeposit={securityDeposit} setSecurityDeposit={setSecurityDeposit} setSlab={setSlab} />
                 </Disclosure>

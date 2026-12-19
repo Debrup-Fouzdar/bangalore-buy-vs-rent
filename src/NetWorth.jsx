@@ -4,6 +4,14 @@ import {
 import { inr, aboutYears } from './lib/format'
 import { BREAK_EVEN_LIMIT_YEARS } from './lib/calc'
 
+// axis labels: ₹50 L, ₹1 Cr, ₹1.5 Cr — no trailing zeros
+const axisInr = (v) => {
+  const trim = (n) => String(Math.round(n * 100) / 100)
+  if (Math.abs(v) >= 1e7) return `₹${trim(v / 1e7)} Cr`
+  if (Math.abs(v) >= 1e5) return `₹${trim(v / 1e5)} L`
+  return `₹${Math.round(v).toLocaleString('en-IN')}`
+}
+
 // Net worth over time for both sides, with the window control placed next to
 // the sentence it changes.
 export default function NetWorth({ result, breakEven, horizonYears, onHorizon }) {
@@ -40,14 +48,14 @@ export default function NetWorth({ result, breakEven, horizonYears, onHorizon })
           <LineChart data={result.series} margin={{ left: 4, right: 12, top: 8 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
             <XAxis dataKey="year" tickFormatter={(y) => `${y}y`} stroke="#57534e" fontSize={12} />
-            <YAxis tickFormatter={inr} stroke="#57534e" fontSize={12} width={72} />
+            <YAxis tickFormatter={axisInr} stroke="#57534e" fontSize={12} width={64} />
             <Tooltip formatter={(v) => inr(v)} labelFormatter={(y) => `Year ${y}`} />
             <Legend />
             {breakEven !== null && breakEven > 0 && breakEven <= horizonYears && (
               <ReferenceLine x={Math.round(breakEven)} stroke="#57534e" strokeDasharray="4 4" />
             )}
-            <Line type="monotone" dataKey="buyNetWorth" name="Buy" stroke="#0f766e" strokeWidth={2.5} dot={false} />
-            <Line type="monotone" dataKey="rentNetWorth" name="Rent" stroke="#4338ca" strokeWidth={2.5} dot={false} />
+            <Line type="monotone" dataKey="buyNetWorth" name="Buy" stroke="#0f766e" strokeWidth={2.5} dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="rentNetWorth" name="Rent" stroke="#4338ca" strokeWidth={2.5} dot={false} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
         <figcaption className="sr-only">

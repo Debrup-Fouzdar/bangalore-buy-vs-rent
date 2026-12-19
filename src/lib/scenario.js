@@ -234,24 +234,36 @@ export function equityThreshold(scenario, findBreakEven) {
 // own defaults (price, rent, appreciation) for the chosen size, and keeps the
 // user's personal settings — down payment, horizon, tax, discipline and so on.
 const AREA_FIELDS = ['area', 'pricePerSqft', 'rentMonthly', 'securityDeposit', 'appreciationPct', 'interiorsBudget']
+// The user's scenario moved to another area: that area's price, rent and
+// growth, with the user's own settings kept.
+export function areaScenario(scenario, areaName) {
+  const defaults = defaultsFor(areaName, scenario.bhk, scenario.sqft)
+  const base = { ...scenario }
+  for (const key of AREA_FIELDS) base[key] = defaults[key]
+  return base
+}
+
 export function compareAreas(scenario, simulate, findBreakEven) {
   return AREAS.map((area) => {
     const defaults = defaultsFor(area.name, scenario.bhk, scenario.sqft)
-    const base = { ...scenario }
-    for (const key of AREA_FIELDS) base[key] = defaults[key]
+    const base = areaScenario(scenario, area.name)
+    let emi = 0
     const run = (kind) => {
       const s = { ...base, ...investOption(kind, base) }
       const r = simulate(toSimInputs(s))
+      emi = r.emi
       return { verdict: r.verdict, margin: r.margin, breakEven: findBreakEven(toSimInputs(s)) }
     }
+    const fd = run('fd')
     return {
       name: area.name,
       confidence: area.confidence,
+      emi,
       pricePerSqft: defaults.pricePerSqft,
       rentMonthly: defaults.rentMonthly,
       appreciationPct: area.appreciationPct,
       appreciationListingPct: area.appreciationListingPct,
-      fd: run('fd'),
+      fd,
       equity: run('equity'),
       spend: run('spend'),
       equityThreshold: equityThreshold(base, findBreakEven),

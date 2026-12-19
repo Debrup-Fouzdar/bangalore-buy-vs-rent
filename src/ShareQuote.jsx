@@ -46,7 +46,7 @@ export default function ShareQuote({
   const rentVs = areaStats?.medianRentPerSqft ? versusMedian(rentMonthly / sqft, areaStats.medianRentPerSqft) : null
 
   return (
-    <div className="rounded-xl border border-stone-200 p-3 text-sm">
+    <div className="text-sm">
       {areaStats && (
         <p className="mb-2 text-stone-700">
           <strong>{areaStats.quotes} people</strong> have shared real quotes for {area}.
