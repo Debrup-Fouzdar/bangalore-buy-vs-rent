@@ -28,7 +28,7 @@ Mostly phones, one-handed, often from a link preview. Shared links carry the ful
 - Never name or link property-listing sites anywhere in the site or repo.
 
 ## Brand Commitments
-Published under the Coder Kuttappan name. Voice: plain, direct, unsalesy, lakh/crore native, "No broker, no agenda." The honesty layer (the "not saved" truth, the flip-point growth rate, confidence labels, "What this leaves out", the disclaimer) must stay prominent; losing it makes this just another calculator.
+Published under the Coder Kuttappan name. Voice: plain, direct, unsalesy, lakh/crore native, "No broker, no agenda." The honesty layer (the "spend it" truth that an EMI forces saving, the flip-point growth rate, confidence labels, "What this leaves out", the disclaimer) must stay prominent; losing it makes this just another calculator.
 
 ## Evidence on Hand
 Researched area data (`src/data/areas.js`, `data-research-2026-06.md`), RBI index series (`src/data/hpi.js`), OpenStreetMap project list, DataMeet ward boundaries, the open quotes dataset. No testimonials, user counts or press exist; do not invent any.
