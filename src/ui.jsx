@@ -1,4 +1,6 @@
 import { createContext, useContext, useId, useState } from 'react'
+import { halfYears } from './lib/format'
+import { rowWords } from './lib/kinds'
 
 // Shared form pieces. Every field's label points at its own input (htmlFor),
 // never wraps buttons, so tapping a label can't press a button inside it.
@@ -239,5 +241,30 @@ export function GitHubMark({ className = 'h-5 w-5' }) {
     <svg aria-hidden="true" viewBox="0 0 16 16" className={className} fill="currentColor">
       <path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656" />
     </svg>
+  )
+}
+
+// The three money cases as rows: a number column of fixed width, then the
+// words. One design everywhere it appears (area cards, the open area's
+// answer), so the columns always line up. cases: [{ kind, breakEven }].
+export function CaseRows({ cases, chosen, limit, dark = false }) {
+  return (
+    <ul className="grid grid-cols-[6.25rem_1fr] items-baseline gap-x-3 gap-y-2">
+      {cases.map(({ kind, breakEven: be }) => {
+        const on = kind === chosen
+        const figure = be === null ? `${limit}+` : halfYears(be)
+        const unit = be !== null && figure === '1' ? 'year' : 'years'
+        const numberTone = dark ? (on ? 'text-white' : 'text-white/80') : on ? 'text-teal-800' : 'text-stone-600'
+        const wordTone = dark ? (on ? 'font-semibold text-white' : 'text-white/85') : on ? 'font-semibold text-stone-900' : 'text-stone-600'
+        return (
+          <li key={kind} className="contents">
+            <span className={`whitespace-nowrap leading-none tracking-tight tabular-nums ${numberTone} ${on ? 'text-2xl font-bold' : 'text-xl font-semibold'}`}>
+              {figure}<span className="ml-1 text-sm font-semibold tracking-normal">{unit}</span>
+            </span>
+            <span className={`text-sm leading-snug ${wordTone}`}>{rowWords(kind, be === null)}</span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

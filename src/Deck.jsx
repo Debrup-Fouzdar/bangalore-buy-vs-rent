@@ -3,8 +3,8 @@ import useEmblaCarousel from 'embla-carousel-react'
 import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures'
 import { halfYears, inr, inrFull } from './lib/format'
 import { BREAK_EVEN_LIMIT_YEARS as LIMIT } from './lib/calc'
-import { Arrow } from './ui'
-import { KINDS, rowWords } from './lib/kinds'
+import { Arrow, CaseRows } from './ui'
+import { KINDS } from './lib/kinds'
 
 // does the answer survive slower price growth? One line per card.
 function flipLine(t, assumed, horizon) {
@@ -15,7 +15,6 @@ function flipLine(t, assumed, horizon) {
   return `Close call: buying is ahead at ${horizon} years only if house prices rise over ${t.toFixed(1)}% a year.`
 }
 
-const years = (be) => (be === null ? `${LIMIT}+ years` : halfYears(be) === '1' ? '1 year' : `${halfYears(be)} years`)
 const roundK = (v) => Math.round(v / 1000) * 1000
 
 // Embla: one card per swipe (no skipping on a hard fling). On a phone one card
@@ -24,7 +23,8 @@ const roundK = (v) => Math.round(v / 1000) * 1000
 // cards' snap points, so snap index = card index everywhere.
 // The wheel plugin lets a trackpad or mouse wheel swipe the deck.
 const OPTIONS = {
-  align: 'center',
+  // on a phone each card sits on the page's 16px text edge, next card peeking
+  align: () => 16,
   containScroll: false,
   skipSnaps: false,
   breakpoints: {
@@ -35,7 +35,7 @@ const OPTIONS = {
 
 // One answer card per area, fastest first. Swipe on touch; the arrow buttons,
 // arrow keys and the area picker do the same for a mouse or keyboard.
-export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen, onMap, onQuote, mapOpen, flipAt, horizonYears, highlight }) {
+export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen, onMap, onQuote, mapOpen, flipAt, horizonYears, highlight, chips, cityYears }) {
   const at = (name) => Math.max(0, rows.findIndex((r) => r.name === name))
   const [startIndex] = useState(() => at(current))
   const [viewport, embla] = useEmblaCarousel({ ...OPTIONS, startIndex }, [WheelGesturesPlugin({ forceWheelAxis: 'x' })])
@@ -114,19 +114,23 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
 
   return (
     <section aria-labelledby="deck-title" className="mt-6">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="deck-title" className="text-base font-semibold text-stone-900">
-          Every area, fastest first
-          <span className="ml-2 font-normal text-stone-700 tabular-nums" aria-hidden="true">{index + 1} of {rows.length}</span>
-        </h2>
-        <p className="sr-only" aria-live="polite">{rows[index] ? `${index + 1} of ${rows.length}: ${rows[index].name}` : ''}</p>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="deck-title" className="text-base font-semibold text-stone-900">Every area, fastest first</h2>
+        <span className="shrink-0 whitespace-nowrap text-sm text-stone-600 tabular-nums" aria-hidden="true">{index + 1} of {rows.length}</span>
+      </div>
+      {cityYears !== null && cityYears !== undefined && (
+        <p className="mt-0.5 text-sm text-stone-600">The first ones beat the city&apos;s {halfYears(cityYears)} years; the last ones take longer.</p>
+      )}
+      <p className="sr-only" aria-live="polite">{rows[index] ? `${index + 1} of ${rows.length}: ${rows[index].name}` : ''}</p>
+      <div className="mt-3 flex items-center justify-between gap-3">
+        {chips}
         <div className="flex shrink-0 gap-2">
           <button type="button" onClick={() => go(-1)} disabled={index === 0} aria-label="Previous area"
             className="grid h-11 w-11 place-items-center rounded-full border border-stone-300 bg-white text-stone-800 transition hover:bg-stone-50 disabled:opacity-40">
             <Arrow dir="left" />
           </button>
           <button type="button" onClick={() => go(1)} disabled={index === rows.length - 1} aria-label="Next area"
-            className="grid h-11 w-11 place-items-center rounded-full border border-teal-700 bg-teal-700 text-white transition hover:bg-teal-800 disabled:opacity-40">
+            className="grid h-11 w-11 place-items-center rounded-full border border-stone-300 bg-white text-stone-800 transition hover:bg-stone-50 disabled:opacity-40">
             <Arrow />
           </button>
         </div>
@@ -137,7 +141,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
         aria-roledescription="carousel"
         aria-label="Areas, fastest first"
         tabIndex={0}
-        className="-mx-4 mt-3 overflow-hidden pb-4 pt-1 outline-none focus-visible:ring-2 focus-visible:ring-teal-700 sm:mx-0"
+        className="-mx-4 mt-2 overflow-hidden pb-4 pt-1 outline-none focus-visible:ring-2 focus-visible:ring-teal-700 sm:mx-0"
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') { e.preventDefault(); go(1) }
           if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) }
@@ -151,7 +155,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
                 key={r.name}
                 aria-roledescription="slide"
                 aria-label={`${i + 1} of ${rows.length}: ${r.name}`}
-                className={`flex w-[85%] min-w-0 max-w-[22rem] shrink-0 grow-0 flex-col rounded-2xl border-2 bg-white p-[1.125rem] shadow-[0_1px_3px_rgba(28,25,23,0.08),0_6px_12px_-8px_rgba(28,25,23,0.18)] transition-colors sm:w-[calc((100%-0.75rem)/2)] sm:max-w-none ${
+                className={`flex w-[calc(100%-3.5rem)] min-w-0 max-w-[22rem] shrink-0 grow-0 flex-col rounded-2xl border-2 bg-white p-[1.125rem] shadow-[0_1px_3px_rgba(28,25,23,0.08),0_6px_12px_-8px_rgba(28,25,23,0.18)] transition-colors sm:w-[calc((100%-0.75rem)/2)] sm:max-w-none ${
                   r.name === highlight ? 'border-teal-700' : 'border-transparent'
                 }`}
               >
@@ -164,20 +168,9 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
                     : null}
                   Buying breaks even in:
                 </p>
-                <ul className="mt-3 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-2">
-                  {KINDS.map((k) => {
-                    const be = r[k].breakEven
-                    const on = k === kind
-                    return (
-                      <li key={k} className="contents">
-                        <span className={`whitespace-nowrap leading-none tracking-tight tabular-nums ${on ? 'text-2xl font-bold text-teal-800' : 'text-xl font-semibold text-stone-600'}`}>
-                          {years(be).replace(/ years?$/, '')}<span className="ml-1 text-sm font-semibold tracking-normal">{be !== null && halfYears(be) === '1' ? 'year' : 'years'}</span>
-                        </span>
-                        <span className={`text-sm leading-snug ${on ? 'font-semibold text-teal-900' : 'text-stone-600'}`}>{rowWords(k, be === null)}</span>
-                      </li>
-                    )
-                  })}
-                </ul>
+                <div className="mt-3">
+                  <CaseRows cases={KINDS.map((k) => ({ kind: k, breakEven: r[k].breakEven }))} chosen={kind} limit={LIMIT} />
+                </div>
                 <p className="mt-4 border-t border-stone-100 pt-3 text-sm text-stone-700 tabular-nums">
                   {inr(r.pricePerSqft * sqft)} · EMI {inrFull(r.emi)}/mo
                 </p>

@@ -11,7 +11,7 @@ import {
 import { readLink, writeLink, investKind } from './lib/link'
 import { visitSource, withoutRef } from './lib/source'
 import Deck from './Deck'
-import { KIND_WORDS, KINDS, rowWords } from './lib/kinds'
+import { KIND_WORDS, KINDS } from './lib/kinds'
 import MapPanel from './MapPanel'
 import NetWorth from './NetWorth'
 import Explore from './Explore'
@@ -19,7 +19,7 @@ import Nearby from './Nearby'
 import { CostsFields, LoanFields, InvestTaxFields } from './Assumptions'
 import ShareQuote from './ShareQuote'
 import ProjectPicker from './ProjectPicker'
-import { Field, Num, Segmented, Disclosure, ConfBadge, SourceLink, Arrow, GitHubMark } from './ui'
+import { Field, Num, Segmented, Disclosure, ConfBadge, SourceLink, Arrow, GitHubMark, CaseRows } from './ui'
 
 const REPO_URL = 'https://github.com/coder-kuttappan/bangalore-buy-vs-rent'
 import { sharingEnabled, fetchStats, count } from './lib/quotes'
@@ -35,16 +35,12 @@ const capital = (t) => t[0].toUpperCase() + t.slice(1)
 const byKind = (kind) => (a, b) => (a[kind].breakEven ?? 99) - (b[kind].breakEven ?? 99) || (a.fd.breakEven ?? 99) - (b.fd.breakEven ?? 99)
 
 // The city answer, worked out from every area so it follows each data refresh:
-// for each money choice, the middle area's break-even, in whole years. An area
-// that doesn't break even within the limit counts as "25+", so if most areas
-// don't, the line says 25+.
-function cityAnswer(rows) {
-  return KINDS.map((k) => {
-    const all = rows.map((r) => r[k].breakEven ?? Infinity).sort((a, b) => a - b)
-    const mid = all[Math.floor(all.length / 2)]
-    const n = Math.max(1, Math.round(mid))
-    return { kind: k, years: mid === Infinity || mid > LIMIT ? `${LIMIT}+ years` : `~${n} ${n === 1 ? 'year' : 'years'}`, never: mid === Infinity }
-  })
+// the middle area's break-even for the money choice on show, in half years.
+// An area that doesn't break even within the limit counts as "25+".
+function cityAnswer(rows, kind) {
+  const all = rows.map((r) => r[kind].breakEven ?? Infinity).sort((a, b) => a - b)
+  const mid = all[Math.floor(all.length / 2)]
+  return mid === Infinity ? null : mid
 }
 
 export default function App() {
@@ -239,7 +235,7 @@ export default function App() {
   const flipAt = useMemo(() => Object.fromEntries(compareRows.map((r) => [
     r.name, appreciationTippingPoint(toSimInputs(areaScenario(scenario, r.name)), 0, 30, 14),
   ])), [compareRows, scenario])
-  const city = cityAnswer(compareRows)
+  const city = cityAnswer(compareRows, kind)
 
   const verdictAt = (pct) => simulate({ ...simInputs, appreciationPct: pct }).verdict
   const rangeLow = verdictAt(area.appreciationPct)
@@ -286,9 +282,32 @@ export default function App() {
   const hpi = hpiStatus()
   const mapSelected = open ? areaName : deckArea ?? deckRows[0].name
 
+  const flatChips = (
+    <div role="radiogroup" aria-label="Flat size" className="flex items-center gap-1.5">
+      {BHK_PRESETS.map((b) => {
+        const on = b.label === bhk
+        return (
+          <button
+            key={b.label}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => pickBhk(b.label)}
+            // 36px to look at, 44px to tap
+            className={`relative h-9 whitespace-nowrap rounded-full px-3 text-sm transition before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] ${
+              on ? 'bg-stone-900 font-semibold text-white' : 'border border-stone-300 bg-white text-stone-800 hover:bg-stone-50'
+            }`}
+          >
+            {b.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+
   return (
     <div id="top" className={`mx-auto max-w-6xl px-4 pt-6 sm:pt-10 ${open && !answerVisible ? 'pb-28 lg:pb-12' : 'pb-12'}`}>
-      <header className="flex items-start justify-between gap-4">
+      <header className="flex items-center justify-between gap-4">
         <div>
         <h1 className="text-xl font-bold tracking-tight text-stone-900 sm:text-2xl">
           Buy vs Rent <span className="text-teal-800">Bangalore</span>
@@ -313,40 +332,13 @@ export default function App() {
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-10">
         <div className="min-w-0">
-          <section aria-labelledby="city-answer" className="mt-6 sm:mt-8">
-            <div role="radiogroup" aria-label="Flat size" className="mb-4 flex items-center gap-1.5">
-              {BHK_PRESETS.map((b) => {
-                const on = b.label === bhk
-                return (
-                  <button
-                    key={b.label}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => pickBhk(b.label)}
-                    // 36px to look at, 44px to tap
-                    className={`relative h-9 rounded-full px-3.5 text-sm transition before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] ${
-                      on ? 'bg-teal-700 font-semibold text-white' : 'border border-stone-300 bg-white text-stone-800 hover:bg-stone-50'
-                    }`}
-                  >
-                    {b.label}
-                  </button>
-                )
-              })}
-            </div>
-            <h2 id="city-answer" className="max-w-[22ch] text-[1.75rem] font-bold leading-[1.12] tracking-tight text-stone-900 sm:text-4xl" style={{ textWrap: 'balance' }}>
-              In most of Bangalore, buying a {bhk} breaks even in:
+          <section aria-labelledby="city-answer" className="mt-5 sm:mt-8">
+            <h2 id="city-answer" className="max-w-[24ch] text-[1.625rem] font-bold leading-[1.15] tracking-tight text-stone-900 sm:text-4xl" style={{ textWrap: 'balance' }}>
+              {city === null
+                ? <>In most of Bangalore, buying a {bhk} doesn&apos;t break even within {LIMIT} years</>
+                : <>In most of Bangalore, a <span className="whitespace-nowrap">{bhk}</span> breaks even in <span className="whitespace-nowrap text-teal-800">{aboutYears(city)}</span></>}
             </h2>
-            <ul className="mt-4 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2.5">
-              {city.map((c) => (
-                <li key={c.kind} className="contents">
-                  <span className={`whitespace-nowrap leading-none tracking-tight tabular-nums ${c.kind === kind ? 'text-2xl font-bold text-teal-800 sm:text-3xl' : 'text-xl font-semibold text-stone-600 sm:text-2xl'}`}>{c.years}</span>
-                  <span className={`text-base leading-snug ${c.kind === kind ? 'font-semibold text-stone-900' : 'text-stone-600'}`}>
-                    {rowWords(c.kind, c.never, c.kind === 'fd')}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <p className="mt-2 text-base text-stone-700">{capital(KIND_WORDS[kind].if)}. Each area below shows all three cases.</p>
           </section>
 
           <Deck
@@ -363,6 +355,8 @@ export default function App() {
             onMap={() => setMapOpen(!mapOpen)}
             onQuote={() => openArea(deckArea ?? deckRows[0].name, { quote: true })}
             mapOpen={mapOpen}
+            chips={flatChips}
+            cityYears={city}
           />
           {mapOpen && (
             <div className="mt-4 lg:hidden">
@@ -403,19 +397,9 @@ export default function App() {
                     ? `${capital(KIND_WORDS[kind].if)}. We don't project past ${LIMIT} years.`
                     : `In ${breakEvenYear}, ${KIND_WORDS[kind].if}. Sell before then and renting leaves you richer.`}
                 </p>
-                <ul className="mt-4 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5">
-                  {byInvestment.map((o) => {
-                    const on = o.kind === kind
-                    return (
-                      <li key={o.kind} className="contents">
-                        <span className={`whitespace-nowrap tabular-nums ${on ? 'text-lg font-bold text-white' : 'text-base font-semibold text-white/85'}`}>
-                          {o.breakEven === null ? `${LIMIT}+ years` : aboutYears(o.breakEven)}
-                        </span>
-                        <span className={`text-sm ${on ? 'font-semibold text-white' : breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>{rowWords(o.kind, o.breakEven === null)}</span>
-                      </li>
-                    )
-                  })}
-                </ul>
+                <div className="mt-4">
+                  <CaseRows cases={byInvestment} chosen={kind} limit={LIMIT} dark />
+                </div>
                 <p className={`mt-3 text-sm ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
                   {rangeLow === rangeHigh
                     ? `${rangeLow === 'buy' ? 'Buying' : 'Renting'} is ahead at ${adv.horizonYears} years across the likely house-price growth for ${areaName} (${area.appreciationPct}–${area.appreciationListingPct}% a year).`
