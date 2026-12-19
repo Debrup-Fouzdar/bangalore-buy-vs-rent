@@ -58,6 +58,11 @@ Someone with a real quote can choose to add it to an open dataset. Only this is 
 - The API is a small Cloudflare Worker with a D1 database, in [`worker/`](./worker).
 - Project names for the picker come from OpenStreetMap (© OpenStreetMap contributors, ODbL), built by [`scripts/fetch-projects.mjs`](./scripts/fetch-projects.mjs).
 
+## Use it from Claude or ChatGPT
+
+- **MCP server** (`mcp/`): a read-only Cloudflare Worker that gives AI assistants four tools: `list_areas`, `get_area`, `calculate` and `methodology`. It runs the same data and arithmetic as the site, stores nothing and needs no login. Deploy with `npx wrangler deploy` from `mcp/`, then add `https://<worker>/mcp` as a custom connector in Claude (Customize → Connectors) or ChatGPT.
+- **Skill** (`skill/buy-vs-rent-bangalore/`): instructions in the Agent Skills format, which Claude and ChatGPT both read, on how to explain the answers honestly. Zip the folder and upload it as a skill; it uses the connector above for every number.
+
 ## Keeping the data fresh
 
 - **RBI index:** download the House Price Index spreadsheet from RBI's data portal and run `python3 scripts/update_hpi.py <file>`, then `npm test`.

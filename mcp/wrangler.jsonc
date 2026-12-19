@@ -1,0 +1,7 @@
+{
+  // Buy vs Rent Bangalore as an MCP server, for Claude, ChatGPT and other AI
+  // assistants. Read-only, no bindings, no secrets. Deploy with: npx wrangler deploy
+  "name": "buyvsrent-mcp",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01"
+}
