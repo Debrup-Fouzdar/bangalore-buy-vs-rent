@@ -4,15 +4,15 @@ import { WheelGesturesPlugin } from 'embla-carousel-wheel-gestures'
 import { halfYears, inr, inrFull } from './lib/format'
 import { BREAK_EVEN_LIMIT_YEARS as LIMIT } from './lib/calc'
 import { Arrow, Select } from './ui'
-import { KIND_WORDS, KINDS } from './lib/kinds'
+import { KINDS, rowWords } from './lib/kinds'
 
 // does the answer survive slower price growth? One line per card.
 function flipLine(t, assumed, horizon) {
   if (t === undefined) return null
-  if (t === null) return `Over ${horizon} years, renting stays ahead even with fast price growth.`
-  if (t <= 0) return `Over ${horizon} years, holds even if prices don't grow at all.`
-  if (assumed >= t) return `Over ${horizon} years, holds unless prices grow under ${t.toFixed(1)}% a year.`
-  return `Close call: over ${horizon} years, buying needs prices to grow over ${t.toFixed(1)}% a year.`
+  if (t === null) return `Renting is still ahead at ${horizon} years, even if prices rise fast.`
+  if (t <= 0) return `Buying is ahead at ${horizon} years even if prices don't rise.`
+  if (assumed >= t) return `Buying stays ahead at ${horizon} years if house prices rise at least ${t.toFixed(1)}% a year.`
+  return `Close call: buying is ahead at ${horizon} years only if house prices rise over ${t.toFixed(1)}% a year.`
 }
 
 const years = (be) => (be === null ? `${LIMIT}+ years` : halfYears(be) === '1' ? '1 year' : `${halfYears(be)} years`)
@@ -119,6 +119,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
           Every area, fastest first
           <span className="ml-2 font-normal text-stone-700 tabular-nums" aria-hidden="true">{index + 1} of {rows.length}</span>
         </h2>
+        <p className="sr-only" aria-live="polite">{rows[index] ? `${index + 1} of ${rows.length}: ${rows[index].name}` : ''}</p>
         <div className="flex shrink-0 gap-2">
           <button type="button" onClick={() => go(-1)} disabled={index === 0} aria-label="Previous area"
             className="grid h-11 w-11 place-items-center rounded-full border border-stone-300 bg-white text-stone-800 transition hover:bg-stone-50 disabled:opacity-40">
@@ -134,9 +135,9 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
         ref={viewport}
         role="region"
         aria-roledescription="carousel"
-        aria-label={`Areas, fastest first. Showing ${index + 1} of ${rows.length}.`}
+        aria-label="Areas, fastest first"
         tabIndex={0}
-        className="-mx-4 mt-3 overflow-hidden pb-3 pt-1 outline-none focus-visible:ring-2 focus-visible:ring-teal-700 sm:mx-0"
+        className="-mx-4 mt-3 overflow-hidden pb-4 pt-1 outline-none focus-visible:ring-2 focus-visible:ring-teal-700 sm:mx-0"
         onKeyDown={(e) => {
           if (e.key === 'ArrowRight') { e.preventDefault(); go(1) }
           if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1) }
@@ -150,7 +151,7 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
                 key={r.name}
                 aria-roledescription="slide"
                 aria-label={`${i + 1} of ${rows.length}: ${r.name}`}
-                className={`flex w-[85%] min-w-0 max-w-[22rem] shrink-0 grow-0 flex-col rounded-2xl border-2 bg-white p-[1.125rem] shadow-[0_1px_3px_rgba(28,25,23,0.08),0_8px_24px_-12px_rgba(28,25,23,0.18)] transition-colors sm:w-[calc((100%-0.75rem)/2)] sm:max-w-none ${
+                className={`flex w-[85%] min-w-0 max-w-[22rem] shrink-0 grow-0 flex-col rounded-2xl border-2 bg-white p-[1.125rem] shadow-[0_1px_3px_rgba(28,25,23,0.08),0_6px_12px_-8px_rgba(28,25,23,0.18)] transition-colors sm:w-[calc((100%-0.75rem)/2)] sm:max-w-none ${
                   r.name === highlight ? 'border-teal-700' : 'border-transparent'
                 }`}
               >
@@ -169,10 +170,10 @@ export default function Deck({ rows, kind, bhk, sqft, current, onCentre, onOpen,
                     const on = k === kind
                     return (
                       <li key={k} className="contents">
-                        <span className={`whitespace-nowrap text-2xl font-bold leading-none tracking-tight tabular-nums ${on ? 'text-teal-800' : 'text-stone-900'}`}>
+                        <span className={`whitespace-nowrap leading-none tracking-tight tabular-nums ${on ? 'text-2xl font-bold text-teal-800' : 'text-xl font-semibold text-stone-600'}`}>
                           {years(be).replace(/ years?$/, '')}<span className="ml-1 text-sm font-semibold tracking-normal">{be !== null && halfYears(be) === '1' ? 'year' : 'years'}</span>
                         </span>
-                        <span className={`text-sm leading-snug ${on ? 'font-semibold text-teal-900' : 'text-stone-700'}`}>{KIND_WORDS[k].row}</span>
+                        <span className={`text-sm leading-snug ${on ? 'font-semibold text-teal-900' : 'text-stone-600'}`}>{rowWords(k, be === null)}</span>
                       </li>
                     )
                   })}

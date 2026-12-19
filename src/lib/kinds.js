@@ -13,3 +13,6 @@ export const KIND_WORDS = {
 export const KINDS = ['fd', 'spend', 'equity']
 // the two other cases, shown beside the chosen one
 export const otherKinds = (kind) => KINDS.filter((k) => k !== kind)
+// a row's words after its number; a case that doesn't break even within the
+// limit says so the same way everywhere
+export const rowWords = (k, never, full = false) => `${KIND_WORDS[k][full ? 'if' : 'row']}${never ? ': renting wins' : ''}`

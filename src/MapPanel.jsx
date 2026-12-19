@@ -16,7 +16,7 @@ const STEPS = [
   { upTo: 12, label: '9–12', hex: '#99f6e4' },
   { upTo: Infinity, label: '12+', hex: '#f0fdfa' },
 ]
-const NEVER = { label: `not within ${LIMIT}`, hex: '#a8a29e' }
+const NEVER = { label: `${LIMIT}+`, hex: '#a8a29e' }
 const stepFor = (be) => (be === null ? NEVER : STEPS.find((s) => be < s.upTo))
 const label = (be) => (be === null ? `${LIMIT}+` : halfYears(be))
 
@@ -57,7 +57,7 @@ export default function MapPanel({ rows, kind, selected, onPick }) {
               labelFor={(name) => label(byName[name][kind].breakEven)}
               tipFor={(name) => {
                 const be = byName[name][kind].breakEven
-                return `${name}: ${be === null ? `not within ${LIMIT} years` : `${halfYears(be)} years`}`
+                return `${name}: ${be === null ? `${LIMIT}+ years, renting wins` : `${halfYears(be)} years`}`
               }}
               onPick={onPick}
             />

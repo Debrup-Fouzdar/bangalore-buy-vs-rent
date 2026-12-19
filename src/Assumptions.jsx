@@ -157,7 +157,7 @@ export function LoanFields({ adv, setAdv }) {
 
 export function InvestTaxFields({ adv, setAdv }) {
   if (adv.investFraction === 0) {
-    return <p className="text-sm text-stone-700">Nothing to set while the difference gets spent: there are no investment gains to tax.</p>
+    return <p className="text-sm text-stone-700">Nothing to set while you spend it: there are no investment gains to tax.</p>
   }
   return (
     <div className="space-y-4">

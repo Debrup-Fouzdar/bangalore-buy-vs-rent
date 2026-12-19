@@ -10,7 +10,7 @@ import {
 } from './lib/scenario'
 import { readLink, writeLink, investKind } from './lib/link'
 import Deck from './Deck'
-import { KIND_WORDS, KINDS } from './lib/kinds'
+import { KIND_WORDS, KINDS, rowWords } from './lib/kinds'
 import MapPanel from './MapPanel'
 import NetWorth from './NetWorth'
 import Explore from './Explore'
@@ -281,7 +281,7 @@ export default function App() {
           Buy vs Rent <span className="text-teal-800">Bangalore</span>
           <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 align-middle text-xs font-semibold uppercase tracking-wide text-amber-900">beta</span>
         </h1>
-        <p className="mt-1 text-sm text-stone-700">See whether buying or renting leaves you richer. No broker, no agenda.</p>
+        <p className="mt-1 text-sm text-stone-700">No broker, no agenda.</p>
         {hpi.stale && (
           <p className="mt-2 inline-block rounded bg-amber-100 px-2 py-1 text-xs font-medium text-amber-900">Newer official price data is out; an update is pending.</p>
         )}
@@ -316,9 +316,9 @@ export default function App() {
             <ul className="mt-4 grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2.5">
               {city.map((c) => (
                 <li key={c.kind} className="contents">
-                  <span className={`whitespace-nowrap text-2xl font-bold leading-none tracking-tight tabular-nums sm:text-3xl ${c.kind === kind ? 'text-teal-800' : 'text-stone-900'}`}>{c.years}</span>
-                  <span className="text-base leading-snug text-stone-700">
-                    {KIND_WORDS[c.kind][c.kind === 'fd' ? 'if' : 'row']}{c.kind === 'equity' && c.never ? '. Renting wins.' : ''}
+                  <span className={`whitespace-nowrap leading-none tracking-tight tabular-nums ${c.kind === kind ? 'text-2xl font-bold text-teal-800 sm:text-3xl' : 'text-xl font-semibold text-stone-600 sm:text-2xl'}`}>{c.years}</span>
+                  <span className={`text-base leading-snug ${c.kind === kind ? 'font-semibold text-stone-900' : 'text-stone-600'}`}>
+                    {rowWords(c.kind, c.never, c.kind === 'fd')}
                   </span>
                 </li>
               ))}
@@ -377,19 +377,25 @@ export default function App() {
                 <p className={`mt-2 text-base ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
                   {breakEven === null
                     ? `${capital(KIND_WORDS[kind].if)}. We don't project past ${LIMIT} years.`
-                    : `Around ${breakEvenYear}, ${KIND_WORDS[kind].if}. Sell before then and renting would have left you richer.`}
+                    : `In ${breakEvenYear}, ${KIND_WORDS[kind].if}. Sell before then and renting leaves you richer.`}
                 </p>
-                <ul className={`mt-3 space-y-0.5 text-sm ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
-                  {byInvestment.filter((o) => o.kind !== kind).map((o) => (
-                    <li key={o.kind}>
-                      {KIND_WORDS[o.kind].short}: <strong className="text-white">{o.breakEven === null ? `${LIMIT}+ years, renting wins` : aboutYears(o.breakEven)}</strong>.
-                    </li>
-                  ))}
+                <ul className="mt-4 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5">
+                  {byInvestment.map((o) => {
+                    const on = o.kind === kind
+                    return (
+                      <li key={o.kind} className="contents">
+                        <span className={`whitespace-nowrap tabular-nums ${on ? 'text-lg font-bold text-white' : 'text-base font-semibold text-white/85'}`}>
+                          {o.breakEven === null ? `${LIMIT}+ years` : aboutYears(o.breakEven)}
+                        </span>
+                        <span className={`text-sm ${on ? 'font-semibold text-white' : breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>{rowWords(o.kind, o.breakEven === null)}</span>
+                      </li>
+                    )
+                  })}
                 </ul>
-                <p className={`mt-1 text-sm ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
+                <p className={`mt-3 text-sm ${breakEven === null ? 'text-indigo-50' : 'text-teal-50'}`}>
                   {rangeLow === rangeHigh
-                    ? `Over ${adv.horizonYears} years the answer holds across the likely house-price growth for ${areaName} (${area.appreciationPct}–${area.appreciationListingPct}% a year).`
-                    : `Close call: over ${adv.horizonYears} years renting wins at the official growth rate (${area.appreciationPct}%), buying at the asking-price trend (${area.appreciationListingPct}%).`}
+                    ? `${rangeLow === 'buy' ? 'Buying' : 'Renting'} is ahead at ${adv.horizonYears} years across the likely house-price growth for ${areaName} (${area.appreciationPct}–${area.appreciationListingPct}% a year).`
+                    : `Close call: at ${adv.horizonYears} years renting is ahead at the official growth rate (${area.appreciationPct}% a year), buying at the asking-price trend (${area.appreciationListingPct}%).`}
                 </p>
                 <button
                   type="button"
@@ -505,7 +511,7 @@ export default function App() {
 
                 <Disclosure
                   title="What would change this?"
-                  summary="Where the difference goes, and how fast prices grow"
+                  summary="FD, spend or mutual funds, and how fast prices grow"
                   open={whatOpen}
                   onToggle={() => setWhatOpen(!whatOpen)}
                   headingLevel={3}
@@ -513,7 +519,7 @@ export default function App() {
                   <div className="space-y-6">
                     <Field as="fieldset" label="What renting saves you each month goes into…">
                       <Segmented
-                        label="Where the difference goes"
+                        label="What you do with what renting saves you"
                         value={kind}
                         onChange={pickInvest}
                         options={[
@@ -537,10 +543,10 @@ export default function App() {
                     </Field>
 
                     {kind !== 'spend' && (
-                      <Field label="How much of the difference you'd actually invest" hint={`${adv.investFraction}%`}>
+                      <Field label="How much of it you'd actually invest" hint={`${adv.investFraction}%`}>
                         <input
                           type="range" min={0} max={100} step={5} value={adv.investFraction}
-                          aria-label="Share of the difference you'd invest" aria-valuetext={`${adv.investFraction}%`}
+                          aria-label="Share of it you'd invest" aria-valuetext={`${adv.investFraction}%`}
                           onChange={(e) => setAdv({ ...adv, investFraction: Number(e.target.value) })}
                           className="h-11 w-full accent-teal-700"
                         />

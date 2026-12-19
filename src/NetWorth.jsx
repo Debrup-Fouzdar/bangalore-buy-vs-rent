@@ -18,7 +18,7 @@ export default function NetWorth({ result, breakEven, horizonYears, onHorizon })
   const buyAhead = result.verdict === 'buy'
   const caption = breakEven === null
     ? `Renting stays ahead for all ${BREAK_EVEN_LIMIT_YEARS} years we project.`
-    : `Renting is ahead at first; buying overtakes it after ${aboutYears(breakEven)}.`
+    : `Renting is ahead at first; buying breaks even after ${aboutYears(breakEven)}.`
   return (
     <section aria-labelledby="networth-title" className="rounded-2xl bg-white p-5 shadow-sm">
       <h3 id="networth-title" className="text-base font-semibold text-stone-900">Net worth over time</h3>
@@ -64,7 +64,7 @@ export default function NetWorth({ result, breakEven, horizonYears, onHorizon })
       </figure>
       {breakEven !== null && breakEven > horizonYears && (
         <p className="mt-2 text-sm text-stone-700">
-          Buying overtakes at about year {Math.round(breakEven)}, beyond the window shown. Move the slider right to see it.
+          Buying breaks even in year {Math.ceil(breakEven)}, beyond the window shown. Move the slider right to see it.
         </p>
       )}
     </section>
