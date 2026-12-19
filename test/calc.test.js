@@ -208,8 +208,11 @@ test('each area starts at the official end of its appreciation range', async () 
     assert.ok(a.appreciationPct > 3 && a.appreciationListingPct < 12, a.name)
     assert.equal(defaultsFor(a.name).appreciationPct, a.appreciationPct)
   }
-  const mean = AREAS.reduce((s, a) => s + a.appreciationPct, 0) / AREAS.length
-  near(mean, CITY_APPRECIATION.officialPct, 0.06) // area average matches the RBI city rate
+  // the measured areas' average matches the RBI city rate; areas whose growth
+  // was set by market type take the same shift without moving it
+  const measured = AREAS.filter((a) => !a.growthByType)
+  const mean = measured.reduce((s, a) => s + a.appreciationPct, 0) / measured.length
+  near(mean, CITY_APPRECIATION.officialPct, 0.06)
 })
 
 test('exit tax on the home is charged on the gain over what it cost to acquire', () => {

@@ -4,11 +4,12 @@
 // Ward boundaries: "Bangalore ward boundaries" by the DataMeet India community,
 // CC BY 4.0 — https://github.com/datameet/Municipal_Spatial_Data
 //
-// Our 20 areas have no official borders. A ward is counted as part of an area
-// when it carries the area's name, or when its centre lies within RADIUS_KM of
-// the area's centre and no other area is closer. Everything else is left
-// untagged and drawn as "no estimate". An area with no wards at all (outside
-// the city boundary) is drawn as a circle at its location.
+// Our areas have no official borders. A ward is counted as part of an area
+// when it is listed in WARD_GROUPS, or carries the area's name, or when its
+// centre lies within RADIUS_KM of the area's centre and no other area is
+// closer. Everything else is left untagged and drawn as "no estimate". An area
+// with no wards at all (outside the city boundary) is drawn as a circle at its
+// location.
 //
 //   node scripts/build-map.mjs            downloads the boundaries
 //   node scripts/build-map.mjs file.json  uses a saved copy
@@ -16,7 +17,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const SOURCE = 'https://raw.githubusercontent.com/datameet/Municipal_Spatial_Data/master/Bangalore/BBMP.geojson'
-const RADIUS_KM = 1.6
+const RADIUS_KM = 4
 const TOLERANCE = 0.00035 // simplification, in degrees (~35 m)
 
 // name -> [lat, lon, ...ward-name fragments that mean "this is the area itself"]
@@ -42,6 +43,58 @@ const AREAS = {
   'Tumkur Road': [13.0300, 77.5200],
   'KR Puram': [13.0050, 77.6950, 'k r puram'],
 }
+
+// Areas added in the December 2026 expansion, each with the city wards it
+// covers (ward names as DataMeet spells them). These are assigned first, by
+// name. Chamarajpet has too few gated flats to price, so its wards are claimed
+// here and left as "no estimate".
+const WARD_GROUPS = {
+  'Vidyaranyapura': ['Vidyaranyapura', 'Atturu Layout', 'Kuvempunagar', 'Dodda Bommasandra'],
+  'Jakkur': ['Jakkuru', 'Amrutahalli'],
+  'Kogilu': ['Kogilu', 'Chowdeswari Ward', 'Someshwara Ward'],
+  'Sahakar Nagar': ['Kodigehalli', 'Byatarayanapura'],
+  'Sanjay Nagar': ['Sanjaya Nagar', 'Radhakrishna Temple Ward'],
+  'RT Nagar': ['Ganga Nagar', 'Jayachamarajendra Nagar', 'Aramane Nagara'],
+  'Nagavara': ['Nagavara', 'Kushal Nagar', 'Kadugondanahalli', 'Kaval Bairasandra'],
+  'Mattikere': ['Mattikere', 'J P Park', 'Kanneshwara Rama'],
+  'Dasarahalli': ['T Dasarahalli', 'Shettihalli', 'Mallasandra', 'Bagalakunte', 'Defence Colony', 'Chokkasandra'],
+  'Yeshwanthpur': ['Chatrapati Shivaji', 'Chanakya', 'Veeramadakari'],
+  'Malleshwaram': ['Malleswaram', 'Kadu Malleshwara', 'Subramanya Nagar', 'Gayithri Nagar'],
+  'Rajajinagar': ['Rajaji Nagar', 'Prakash Nagar', 'Dayananda Nagar', 'Shivanagara'],
+  'Basaveshwara Nagar': ['Basaveshwara Nagar', 'Shankar Matt', 'Kamakshipalya', 'Agrahara Dasarahalli'],
+  'Nandini Layout': ['Nandini Layout', 'Mahalakshimpuram', 'Marappana Palya', 'Jai Maruthinagara'],
+  'Vijayanagar': ['Vijayanagar', 'Hosahalli', 'Govindaraja Nagar', 'Marenahalli', 'Attiguppe'],
+  'Nagarbhavi': ['Nagarabhavi', 'Chandra Layout', 'Jnana Bharathi', 'Mudalapalya'],
+  'Magadi Road': ['Herohalli', 'Sunkadakatte', 'Hegganahalli', 'Rajeshwari Nagar'],
+  'Mysore Road': ['Nayandahalli', 'Veerabhadranagar', 'Gali Anjenaya Temple ward'],
+  'Rajarajeshwari Nagar': ['Rajarajeshwari Nagar', 'Hemmigepura'],
+  'Kengeri': ['Kengeri', 'Bande Mutt', 'Ullal'],
+  'Vasanth Nagar': ['Vasanth Nagar', 'Sampangiram Nagar', 'Jayamahal'],
+  'Frazer Town': ['Pulikeshinagar', 'S K Garden', 'Muneshwara Nagar', 'Devara Jeevanahalli'],
+  'Ulsoor': ['Ulsoor', 'Bharathi Nagar', 'New Bayappanahalli'],
+  'Richmond Town': ['Shanthi Nagar', 'Shantala Nagar', 'Neelasandra', 'Vannarapete'],
+  'Chamarajpet': ['Chamrajapet', 'Chickpete', 'Cottonpete', 'Gandhinagar', 'Binnipete'],
+  'Basavanagudi': ['Basavanagudi', 'Vishveshwara Puram', 'Hanumanth Nagar'],
+  'Jayanagar': ['Byrasandra', 'Tilak Nagar', 'Yediyur', 'Someshwara Nagar', 'Ashoka Pillar'],
+  'Wilson Garden': ['Lakkasandra', 'Hombegowda Nagara', 'Sudham Nagara'],
+  'Banashankari': ['Banashankari Temple ward', 'Kumaraswamy Layout', 'Padmanabha Nagar', 'Kamakya Nagar'],
+  'Girinagar': ['Girinagar', 'Hosakerehalli', 'Katriguppe', 'Srinagar'],
+  'Uttarahalli': ['Uttarahalli', 'Subramanyapura', 'Vasanthpura'],
+  'Kanakapura Road': ['Konanakunte', 'Anjanapura', 'Chunchaghatta', 'RBI layout'],
+  'BTM Layout': ['BTM Layout', 'Madivala', 'Gurappanapalya', 'Suddagunte Palya'],
+  'Bommanahalli': ['Bommanahalli', 'Hongasandra', 'Bilekhalli', 'N S Palya'],
+  'Begur': ['Begur', 'Naganathapura', 'Kalena Agrahara'],
+  'Kudlu': ['Kudlu', 'Rupenaagrahara'],
+  'Domlur': ['Konena Agrahara', 'Jeevanbhima Nagar', 'HAL Airport'],
+  'CV Raman Nagar': ['C V Raman Nagar', 'New Thippasandra'],
+  'Ramamurthy Nagar': ['Ramamurthy Nagara', 'Vijinapura', 'A Narayanapura'],
+  'Mahadevapura': ['Mahadevapura', 'Garudachar Playa', 'Dodda Nekkundi'],
+  'Hoodi': ['Hudi', 'Basavanapura', 'Belathur', 'Medahalli'],
+  'Brookefield': ['AECS Layout', 'Vijnana Nagar', 'Jalakanteshwara Nagara'],
+  'Marathahalli': ['Marathahalli', 'Munnekollala'],
+  'Bellandur': ['Bellanduru'],
+}
+const NO_ESTIMATE = new Set(['Chamarajpet'])
 
 const raw = process.argv[2]
   ? JSON.parse(readFileSync(process.argv[2], 'utf8'))
@@ -120,9 +173,22 @@ for (const [area, [lat, lon, ...fragments]] of Object.entries(AREAS)) {
     ]
   }
 }
+// 1b. the expansion areas, by their listed wards
+const norm = (t) => t.toLowerCase().replace(/\s+/g, ' ').trim()
+for (const [area, names] of Object.entries(WARD_GROUPS)) {
+  const mine = wards.filter((w) => names.some((n) => norm(n) === norm(w.name)))
+  if (mine.length !== names.length) throw new Error(`${area}: matched ${mine.length} of ${names.length} wards`)
+  for (const w of mine) { w.area = NO_ESTIMATE.has(area) ? null : area; w.claimed = true }
+  if (!NO_ESTIMATE.has(area)) {
+    centres[area] = [
+      mine.reduce((s, w) => s + w.centre[0], 0) / mine.length,
+      mine.reduce((s, w) => s + w.centre[1], 0) / mine.length,
+    ]
+  }
+}
 // 2. remaining wards join the nearest area if close enough
 for (const w of wards) {
-  if (w.area) continue
+  if (w.area || w.claimed) continue
   let best = null
   let bestKm = RADIUS_KM
   for (const [area, c] of Object.entries(centres)) {
