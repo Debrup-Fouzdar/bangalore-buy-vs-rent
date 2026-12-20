@@ -55,7 +55,7 @@ Most buy-vs-rent calculators assume one growth rate and ignore tax, transaction 
 ## Use it from Claude or ChatGPT
 
 - **[MCP server](mcp/)**: four read-only tools (`list_areas`, `get_area`, `calculate`, `methodology`) that run the same data and arithmetic as the site. Add `https://buyvsrent-mcp.green-shape-a4ed.workers.dev/mcp` as a custom connector in Claude (Customize → Connectors → Add custom connector) or ChatGPT.
-- **[Skill](skill/buy-vs-rent-bangalore/)**: instructions, in the Agent Skills format both assistants read, for explaining the answers honestly.
+- **[Skill](skill/buy-vs-rent-bangalore/)**: instructions, in the Agent Skills format both assistants read, for explaining the answers honestly. **[Download the skill](https://github.com/coder-kuttappan/bangalore-buy-vs-rent/releases/latest/download/buy-vs-rent-bangalore-skill.zip)** and upload the zip as it is (in Claude: Settings → Capabilities → Skills). It gets its numbers from the connector above, so add both.
 
 ## Privacy
 
