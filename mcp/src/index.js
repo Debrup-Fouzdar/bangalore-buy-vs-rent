@@ -190,10 +190,26 @@ function createServer() {
 
 const mcp = createMcpHandler(createServer)
 
+// One overall cap rather than per visitor: Claude, ChatGPT and other assistants
+// call from their own servers, so many people share a few IP addresses. The
+// limit is approximate and per Cloudflare location; it's there to stop
+// someone hammering the server, not to meter normal use.
+const LIMIT_KEY = 'mcp'
+
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const { pathname } = new URL(request.url)
-    if (pathname === '/mcp') return mcp.fetch(request)
+    if (pathname === '/mcp') {
+      if (env.LIMITER) {
+        const { success } = await env.LIMITER.limit({ key: LIMIT_KEY })
+        if (!success) {
+          return new Response(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32000, message: 'Too many requests right now. Try again in a minute.' } }), {
+            status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '60' },
+          })
+        }
+      }
+      return mcp.fetch(request)
+    }
     if (pathname === '/') {
       return new Response(
         `Buy vs Rent Bangalore: MCP server\n\nAdd ${new URL('/mcp', request.url)} as a custom connector in Claude or ChatGPT.\nTools: list_areas, get_area, calculate, methodology. Read-only; nothing is stored.\n\n${SITE}\n`,

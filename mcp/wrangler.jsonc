@@ -3,5 +3,9 @@
   // assistants. Read-only, no bindings, no secrets. Deploy with: npx wrangler deploy
   "name": "buyvsrent-mcp",
   "main": "src/index.js",
-  "compatibility_date": "2026-11-01"
+  "compatibility_date": "2026-11-01",
+  // at most 300 requests a minute per Cloudflare location, shared by everyone
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "1101", "simple": { "limit": 300, "period": 60 } }
+  ]
 }
