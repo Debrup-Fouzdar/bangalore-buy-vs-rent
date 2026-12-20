@@ -8,7 +8,7 @@
 
 Most buy-vs-rent calculators assume one growth rate and ignore tax, transaction costs and what you do with the money you save by renting. This one models them, shows how sure it is about each area, and says plainly what it leaves out.
 
-**Ask Claude or ChatGPT instead:** add the connector `https://buyvsrent-mcp.green-shape-a4ed.workers.dev/mcp` and **[download the skill](https://github.com/coder-kuttappan/bangalore-buy-vs-rent/releases/latest/download/buy-vs-rent-bangalore-skill.zip)**, then ask "should I buy or rent in Whitefield?" in plain words. [How it works ↓](#use-it-from-claude-or-chatgpt)
+**Ask Claude or ChatGPT instead:** add the connector `https://buyvsrent-mcp.green-shape-a4ed.workers.dev/mcp` and **[download the skill](https://github.com/coder-kuttappan/bangalore-buy-vs-rent/releases/latest/download/buy-vs-rent-bangalore.skill)** ([.zip for ChatGPT](https://github.com/coder-kuttappan/bangalore-buy-vs-rent/releases/latest/download/buy-vs-rent-bangalore-skill.zip)), then ask "should I buy or rent in Whitefield?" in plain words. [How it works ↓](#use-it-from-claude-or-chatgpt)
 
 > **Estimates, not quotes.** Every price, rent and growth figure is researched, not quoted. It shows the shape of the trade-off, not a verdict. Get real numbers for your own flat before deciding.
 
@@ -57,8 +57,7 @@ Most buy-vs-rent calculators assume one growth rate and ignore tax, transaction 
 ## Use it from Claude or ChatGPT
 
 - **[MCP server](mcp/)**: four read-only tools (`list_areas`, `get_area`, `calculate`, `methodology`) that run the same data and arithmetic as the site. Add `https://buyvsrent-mcp.green-shape-a4ed.workers.dev/mcp` as a custom connector in Claude (Customize → Connectors → Add custom connector) or ChatGPT.
-- **[Skill](skill/buy-vs-rent-bangalore/)**: instructions, in the Agent Skills format both assistants read, for explaining the answers honestly. **[Download the skill](https://github.com/coder-kuttappan/bangalore-buy-vs-rent/releases/latest/download/buy-vs-rent-bangalore-skill.zip)** and upload the zip as it is (in Claude: Settings → Capabilities → Skills). It gets its numbers from the connector above, so add both.
-  Safari unzips downloads automatically: if you end up with a folder instead of a .zip, right-click the folder, choose Compress, and upload the .zip it makes.
+- **[Skill](skill/buy-vs-rent-bangalore/)**: instructions, in the Agent Skills format both assistants read, for explaining the answers honestly. **[Download the skill](https://github.com/coder-kuttappan/bangalore-buy-vs-rent/releases/latest/download/buy-vs-rent-bangalore.skill)** and upload the file as it is (in Claude: Settings → Capabilities → Skills). It's a zip under another name, so Safari leaves it alone. For ChatGPT, use the **[.zip](https://github.com/coder-kuttappan/bangalore-buy-vs-rent/releases/latest/download/buy-vs-rent-bangalore-skill.zip)**; Safari unzips that one automatically, so if you get a folder, right-click it, choose Compress, and upload the .zip it makes. The skill gets its numbers from the connector above, so add both.
 
 ## Privacy
 
