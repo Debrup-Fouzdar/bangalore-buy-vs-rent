@@ -1,0 +1,61 @@
+name: Rent or price report
+description: Tell us a real rent or price you've seen in a Bangalore area.
+title: "Report: <area>, <BHK>"
+labels: ["data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping check the numbers. Please describe where a figure came from in words. Don't link or copy listing sites.
+        No GitHub account? You can add a quote anonymously on the site instead.
+  - type: input
+    id: area
+    attributes:
+      label: Area
+      placeholder: e.g. Hebbal
+    validations:
+      required: true
+  - type: dropdown
+    id: bhk
+    attributes:
+      label: BHK
+      options: ["1 BHK", "2 BHK", "3 BHK"]
+    validations:
+      required: true
+  - type: input
+    id: size
+    attributes:
+      label: Size in sq ft
+      placeholder: e.g. 1,150
+  - type: input
+    id: figure
+    attributes:
+      label: Monthly rent or price per sq ft
+      placeholder: e.g. ₹32,000 a month, or ₹11,500 per sq ft
+    validations:
+      required: true
+  - type: input
+    id: month
+    attributes:
+      label: Month
+      placeholder: e.g. November 2026
+    validations:
+      required: true
+  - type: dropdown
+    id: stock
+    attributes:
+      label: New gated project or older stock?
+      options: ["New gated project", "Older stock", "Not sure"]
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: How do you know?
+      options: ["I rent or own here", "I was quoted"]
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
