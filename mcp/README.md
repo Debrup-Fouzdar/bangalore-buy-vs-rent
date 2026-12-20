@@ -13,9 +13,11 @@ Lets Claude, ChatGPT and other AI assistants answer buy-vs-rent questions from t
 
 ## Connect
 
-- **Claude:** Customize → Connectors → Add custom connector, and paste the server's `/mcp` address.
+Address: **`https://buyvsrent-mcp.green-shape-a4ed.workers.dev/mcp`** (no sign-in).
+
+- **Claude:** Customize → Connectors → Add custom connector, and paste the address above.
 - **ChatGPT:** add it as a custom app (MCP server) from the apps settings; read-only connectors work on Plus and Pro.
-- **Claude Code:** `claude mcp add --transport http buy-vs-rent <address>/mcp`
+- **Claude Code:** `claude mcp add --transport http buy-vs-rent https://buyvsrent-mcp.green-shape-a4ed.workers.dev/mcp`
 
 ## Run and deploy
 
@@ -26,4 +28,4 @@ npx @modelcontextprotocol/inspector    # connect to the URL above, then list too
 npx wrangler deploy
 ```
 
-Built on the official MCP TypeScript SDK (`@modelcontextprotocol/server`), served statelessly over streamable HTTP from a Cloudflare Worker with no bindings or secrets.
+Built on the official MCP TypeScript SDK (`@modelcontextprotocol/server`), served statelessly over streamable HTTP from a Cloudflare Worker with no data bindings or secrets. Requests are capped at about 300 a minute per Cloudflare location.

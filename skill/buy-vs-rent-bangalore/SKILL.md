@@ -9,7 +9,7 @@ Helps people decide whether buying a flat in a Bangalore area leaves them richer
 
 ## Tools
 
-The Buy vs Rent Bangalore connector provides four read-only tools. Use them for every number; never estimate prices, rents or years from memory.
+The Buy vs Rent Bangalore connector (`https://buyvsrent-mcp.green-shape-a4ed.workers.dev/mcp`) provides four read-only tools. Use them for every number; never estimate prices, rents or years from memory.
 
 | Tool | Use it for |
 |---|---|
