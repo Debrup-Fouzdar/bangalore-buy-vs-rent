@@ -65,6 +65,8 @@ The calculator runs in your browser. No cookies and no trackers. The site keeps 
 
 ## Contributing
 
+The most useful help is a real rent or price from your area: add it on the site, or comment on the [pinned issue](https://github.com/coder-kuttappan/bangalore-buy-vs-rent/issues) listing the areas we're least sure of. Small code tasks are labelled [`good first issue`](https://github.com/coder-kuttappan/bangalore-buy-vs-rent/labels/good%20first%20issue).
+
 Running it locally, the project layout, data refreshes and the ground rules are in **[CONTRIBUTING.md](CONTRIBUTING.md)**. AI coding agents: see [AGENTS.md](AGENTS.md).
 
 ## Licence

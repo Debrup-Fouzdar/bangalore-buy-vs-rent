@@ -16,10 +16,10 @@ Show, per Bangalore area, whether buying a flat leaves you richer than renting, 
 Most buy-vs-rent calculators hardcode one appreciation number and ignore tax, transaction costs and behaviour. This one models them, and is honest about the messy parts: it admits most people don't invest the difference, states the price-growth rate at which its answer flips, labels its confidence per area, anchors city growth on the RBI House Price Index, and lists what it still leaves out. No broker, no agenda.
 
 ## Operating Context
-Mostly phones, one-handed, often from a link preview. Shared links carry the full scenario in the URL fragment; 20 per-area pages (`/a/<area>/`) serve link previews and search: opened from a shared link they forward to the calculator with the scenario intact; opened on their own they are indexable pages that land on that area's answer. Data refreshes twice a year (area estimates) and quarterly (RBI index), with reminder issues.
+Mostly phones, one-handed, often from a link preview. Shared links carry the full scenario in the URL fragment; 63 per-area pages (`/a/<area>/`) serve link previews and search: opened from a shared link they forward to the calculator with the scenario intact; opened on their own they are indexable pages that land on that area's answer. Data refreshes twice a year (area estimates) and quarterly (RBI index), with reminder issues.
 
 ## Capabilities and Constraints
-- 20 areas with price, rent and growth estimates and confidence ratings; RBI-anchored growth range (official low end, asking-price high end).
+- 63 areas covering every ward on the map except the old market core around Chamarajpet, each with price, rent and growth estimates and confidence ratings (20 with measured growth; the rest set by market type); RBI-anchored growth range (official low end, asking-price high end).
 - Month-by-month net-worth simulation; break-even capped at 25 years; the money renting saves can go into a fixed deposit (the default), be spent, or go into mutual funds, and every answer shows all three.
 - Exit taxes, stamp duty, registration, GST, interiors, rising maintenance; old vs new tax regime (Section 24b, HRA).
 - City map of wards shaded by break-even, plus a list view; shareable links; per-area share pages.
@@ -31,7 +31,7 @@ Mostly phones, one-handed, often from a link preview. Shared links carry the ful
 Published under the Coder Kuttappan name. Voice: plain, direct, unsalesy, lakh/crore native, "No broker, no agenda." The honesty layer (the "spend it" truth that an EMI forces saving, the flip-point growth rate, confidence labels, "What this leaves out", the disclaimer) must stay prominent; losing it makes this just another calculator.
 
 ## Evidence on Hand
-Researched area data (`src/data/areas.js`, `data-research-2026-06.md`), RBI index series (`src/data/hpi.js`), OpenStreetMap project list, DataMeet ward boundaries, the open quotes dataset. No testimonials, user counts or press exist; do not invent any.
+Researched area data (`src/data/areas.js`, `data-research-2026-06.md`), RBI index series (`src/data/hpi.js`), OpenStreetMap project list, DataMeet ward boundaries, the open quotes dataset, and community rent/price reports filed as GitHub issues (label `data`). No testimonials, user counts or press exist; do not invent any.
 
 ## Product Principles
 1. Answer first, then explain: the visitor sees a usable answer before any input.
